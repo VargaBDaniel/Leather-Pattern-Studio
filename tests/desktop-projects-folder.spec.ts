@@ -45,18 +45,27 @@ test('the website shows no desktop projects folder controls', async ({ page }) =
   await expect(page.getByRole('region', { name: 'Projects folder' })).toHaveCount(0);
 });
 
-test('Settings chooses and clears the projects folder', async ({ page }) => {
+test('Settings shows the projects folder compactly and chooses, changes and clears it', async ({ page }) => {
   await desktop(page, { desktop_target: 'linux-x86_64', release_list: [], choose_projects_folder: folder });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const section = page.getByRole('region', { name: 'Projects folder' });
-  await expect(section).toContainText('Not set. Open and Save use file dialogs.');
-  await section.getByRole('button', { name: 'Choose…', exact: true }).click();
-  await expect(section).toContainText(folder.path);
-  await section.getByRole('button', { name: 'Clear', exact: true }).click();
-  await expect(section).toContainText('Not set.');
+  await expect(section).toContainText('Projects folder');
+  await expect(section).toContainText('Not set');
+  await expect(section.getByRole('button')).toHaveCount(1);
+  await section.getByRole('button', { name: 'Choose projects folder', exact: true }).click();
+  const name = section.getByText('…/Leather', { exact: true });
+  await expect(name).toBeVisible();
+  await expect(name).toHaveAttribute('title', folder.path);
+  await expect(section).not.toContainText(folder.path);
+  await reply(page, 'choose_projects_folder', { path: '/media/sync/Patterns', name: 'Patterns', available: true });
+  await section.getByRole('button', { name: 'Change projects folder', exact: true }).click();
+  await expect(section.getByText('…/Patterns', { exact: true })).toHaveAttribute('title', '/media/sync/Patterns');
+  await section.getByRole('button', { name: 'Clear projects folder', exact: true }).click();
+  await expect(section).toContainText('Not set');
+  await expect(section.getByRole('button', { name: 'Clear projects folder', exact: true })).toHaveCount(0);
   expect(await calls(page, 'clear_projects_folder')).toHaveLength(1);
   await reply(page, 'choose_projects_folder', { error: 'LPS cannot write to this folder: Permission denied' });
-  await section.getByRole('button', { name: 'Choose…', exact: true }).click();
+  await section.getByRole('button', { name: 'Choose projects folder', exact: true }).click();
   await expect(section.getByRole('status')).toHaveText('LPS cannot write to this folder: Permission denied');
 });
 
