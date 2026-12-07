@@ -17,8 +17,9 @@ test("native open parses projects and save reuses only the selected token", asyn
   expect((await files.open())?.name).toBe('wallet.leather');
   invoke.mockResolvedValueOnce({ outcome: 'saved', name: 'wallet.leather', token: 8 });
   expect(await files.save(emptyDocument(), 'wallet.leather')).toEqual({ outcome: 'saved', name: 'wallet.leather' });
-  expect(invoke).toHaveBeenLastCalledWith('save_project', expect.objectContaining({ token: 7, overwrite: false, choose: false }));
+  expect(invoke).toHaveBeenLastCalledWith('save_project', expect.objectContaining({ token: 7, location: 7, overwrite: false, choose: false }));
   expect(files.handle).toBe(8);
+  expect(files.location).toBe(8);
 });
 test("cancelled and failed native saves preserve the binding", async () => {
   const files = new ProjectFiles(); files.handle = 2;
@@ -82,4 +83,11 @@ test("conflict copies get a timestamped project name", () => {
   expect(conflictCopyName('Old.leather.json', time)).toBe('Old (conflict 2026-12-05 09.03.07).leather');
   expect(conflictCopyName('Legacy.JSON', time)).toBe('Legacy (conflict 2026-12-05 09.03.07).leather');
   expect(conflictCopyName('.leather', time)).toBe('Untitled (conflict 2026-12-05 09.03.07).leather');
+});
+test("an unbound project still tells the desktop save where its last file was", async () => {
+  const files = new ProjectFiles(); files.location = 5;
+  invoke.mockResolvedValueOnce(null);
+  expect(await files.save(emptyDocument(), 'renamed.leather')).toEqual({ outcome: 'cancelled', name: 'renamed.leather' });
+  expect(invoke).toHaveBeenLastCalledWith('save_project', expect.objectContaining({ token: null, location: 5 }));
+  expect(files.location).toBe(5);
 });

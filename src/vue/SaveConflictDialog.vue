@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Asks how to continue when a desktop save would overwrite a changed file or replace another one. */
+/** Asks how to continue when a desktop save would overwrite a changed file or recreate a missing one. */
 import { computed, ref, watch } from "vue";
 import { editor } from "../editor/instance";
 import { useEditor } from "./useEditor";
@@ -44,18 +44,6 @@ function closed() {
       </p>
       <div class="save-conflict-actions">
         <button type="button" :disabled="e.fileBusy" @click="choose('overwrite')">Save it again here</button>
-        <button type="button" :disabled="e.fileBusy" @click="choose('elsewhere')">Save as…</button>
-        <button type="button" :disabled="e.fileBusy" @click="choose('cancel')">Cancel</button>
-      </div>
-    </template>
-    <template v-else-if="conflict?.reason === 'exists'">
-      <h2 id="save-conflict-title">File already exists</h2>
-      <p>
-        <strong>{{ conflict.name }}</strong> already exists in the projects folder. Replace it, save somewhere else, or
-        cancel and rename the project.
-      </p>
-      <div class="save-conflict-actions">
-        <button type="button" :disabled="e.fileBusy" @click="choose('overwrite')">Replace it</button>
         <button type="button" :disabled="e.fileBusy" @click="choose('elsewhere')">Save as…</button>
         <button type="button" :disabled="e.fileBusy" @click="choose('cancel')">Cancel</button>
       </div>

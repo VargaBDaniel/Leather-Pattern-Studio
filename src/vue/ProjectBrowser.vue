@@ -78,7 +78,7 @@ function modified(time: number | null) {
     />
     <p v-if="loading && !entries.length" role="status">Loading projects…</p>
     <p v-else-if="error" role="status">{{ error }}</p>
-    <p v-else-if="!entries.length" role="status">No projects in this folder yet. Saving a new project adds it here.</p>
+    <p v-else-if="!entries.length" role="status">No projects in this folder yet. Projects you save in it appear here.</p>
     <p v-else-if="!shown.length" role="status">No projects match “{{ query.trim() }}”.</p>
     <ul v-if="shown.length" class="project-list" aria-label="Projects in the folder">
       <li v-for="entry in shown" :key="entry.path">

@@ -4412,15 +4412,6 @@ describe("desktop file conflicts", () => {
     expect(e.saveConflict).toBeUndefined();
     expect(e.dirty).toBe(true);
   });
-  test("a conflicting copy reports an error instead of offering to replace the original", async () => {
-    const e = editor();
-    await e.commit({ version: 5, shapes: [shape] });
-    e.saveConflict = { reason: "changed", name: e.name };
-    Object.assign(e.files, { saveCopy: vi.fn(async () => ({ outcome: "conflict", reason: "exists", name: "copy.leather" })) });
-    await e.resolveSaveConflict("copy");
-    expect(e.message).toContain("copy.leather already exists");
-    expect(e.saveConflict).toEqual({ reason: "changed", name: e.name });
-  });
   test("reloading from disk replaces the document and clears warnings", async () => {
     const e = editor();
     await e.commit({ version: 5, shapes: [shape] });
@@ -4462,7 +4453,7 @@ describe("desktop file conflicts", () => {
     e.diskChange = "missing";
     e.rename("other");
     expect(e.diskChange).toBeUndefined();
-    e.saveConflict = { reason: "exists", name: "other.leather" };
+    e.saveConflict = { reason: "missing", name: "other.leather" };
     Object.assign(e.files, { openInFolder: vi.fn(async () => ({ document: emptyDocument(), name: "Card.leather" })) });
     vi.stubGlobal("confirm", vi.fn(() => true));
     await e.openFromFolder("Wallets/Card.leather");
@@ -4470,5 +4461,29 @@ describe("desktop file conflicts", () => {
     expect(e.files.openInFolder).toHaveBeenCalledWith("Wallets/Card.leather");
     expect(e.name).toBe("Card.leather");
     expect(e.saveConflict).toBeUndefined();
+  });
+  test("renaming keeps the last file's location for the save dialog; new projects and recoveries forget it", async () => {
+    const e = editor();
+    Object.assign(e.files, { handle: 3, location: 3 });
+    e.rename("Belt v2");
+    expect(e.files.handle).toBeNull();
+    expect(e.files.location).toBe(3);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    await e.newProject();
+    vi.unstubAllGlobals();
+    expect(e.files.location).toBeNull();
+  });
+  test("a failed open restores the previous file binding and location", async () => {
+    const e = editor();
+    Object.assign(e.files, { handle: 3, location: 3 });
+    Object.assign(e.files, {
+      openInFolder: vi.fn(async function (this: { handle: number; location: number }) {
+        this.handle = 9; this.location = 9;
+        throw Error("broken");
+      }),
+    });
+    await e.openFromFolder("Broken.leather");
+    expect(e.files.handle).toBe(3);
+    expect(e.files.location).toBe(3);
   });
 });

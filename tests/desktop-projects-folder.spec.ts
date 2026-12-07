@@ -153,22 +153,24 @@ test('a save conflict asks which version to keep and a disk change offers Reload
   await expect(notice).toBeVisible();
 });
 
-test('Save as asks for a destination and a new project never silently replaces a file', async ({ page }) => {
+test('new and renamed projects ask where to save and Save as always does', async ({ page }) => {
   await desktop(page, {
     desktop_target: 'linux-x86_64', release_list: [], projects_folder: folder,
-    save_project: { outcome: 'conflict', reason: 'exists', name: 'Untitled.leather' },
+    save_project: { outcome: 'saved', name: 'Untitled.leather', token: 1 },
   });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  const exists = page.getByRole('dialog', { name: 'File already exists' });
-  await expect(exists).toContainText('Untitled.leather already exists in the projects folder.');
-  await reply(page, 'save_project', { outcome: 'saved', name: 'Untitled.leather', token: 1 });
-  await exists.getByRole('button', { name: 'Replace it', exact: true }).click();
-  await expect(exists).toBeHidden();
+  await expect.poll(async () => (await calls(page, 'save_project')).length).toBe(1);
   await page.getByRole('button', { name: 'Save as…', exact: true }).click();
+  await expect.poll(async () => (await calls(page, 'save_project')).length).toBe(2);
+  // Enter renames and saves.
+  await reply(page, 'save_project', null);
+  await page.getByLabel('Project filename').fill('Belt');
+  await page.getByLabel('Project filename').press('Enter');
   await expect.poll(async () => (await calls(page, 'save_project')).length).toBe(3);
   expect(await calls(page, 'save_project')).toEqual([
-    expect.objectContaining({ token: null, overwrite: false, choose: false }),
-    expect.objectContaining({ token: null, overwrite: true, choose: false }),
-    expect.objectContaining({ token: 1, overwrite: false, choose: true }),
+    expect.objectContaining({ token: null, location: null, choose: false }),
+    expect.objectContaining({ token: 1, location: 1, choose: true }),
+    expect.objectContaining({ name: 'Belt.leather', token: null, location: 1, choose: false }),
   ]);
+  await expect(page.getByRole('dialog', { name: 'File already exists' })).toHaveCount(0);
 });

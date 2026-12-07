@@ -1,6 +1,6 @@
 /**
  * Desktop projects folder: a user-chosen directory (for example inside a synced Obsidian vault)
- * that dialogs start in, new projects save into, and the project browser lists. The folder and
+ * that save and open dialogs start in and the project browser lists. The folder and
  * all access to it are owned by the native side; the webview only names folder-relative paths.
  */
 import { ref } from "vue";

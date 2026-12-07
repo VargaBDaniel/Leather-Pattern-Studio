@@ -1,5 +1,5 @@
 //! Desktop projects folder: a user-chosen directory (for example a folder inside a synced
-//! Obsidian vault) that LPS lists projects from and saves new projects into.
+//! Obsidian vault) that LPS lists projects from and starts its file dialogs in.
 //!
 //! The webview never receives general filesystem access. It names projects by paths relative
 //! to the folder, and every such path is validated and resolved here. Files opened or saved by
@@ -8,7 +8,6 @@
 use serde::Serialize;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
-use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -244,25 +243,24 @@ pub fn project_file_name(name: &str) -> Result<String, String> {
     Ok(name)
 }
 
-/// Atomically creates `path` with `bytes`. Returns `Ok(false)` without writing when anything
-/// already exists there. The temporary file is hidden so sync services ignore it.
-pub fn write_new_file(path: &Path, bytes: &[u8]) -> Result<bool, String> {
-    if path.symlink_metadata().is_ok() {
-        return Ok(false);
-    }
-    let directory = path.parent().ok_or("Missing destination directory")?;
-    let mut file = tempfile::Builder::new()
-        .prefix(".lps-")
-        .suffix(".tmp")
-        .tempfile_in(directory)
-        .map_err(|e| e.to_string())?;
-    file.write_all(bytes).map_err(|e| e.to_string())?;
-    file.as_file().sync_all().map_err(|e| e.to_string())?;
-    match file.persist_noclobber(path) {
-        Ok(_) => Ok(true),
-        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
-        Err(error) => Err(error.error.to_string()),
-    }
+/// Returns `directory/name`, or `name 2`, `name 3`, … when that path is taken, so a copy kept
+/// beside a changed file never replaces another file. `name` must come from
+/// [`project_file_name`].
+pub fn unused_path(directory: &Path, name: &str) -> Result<PathBuf, String> {
+    let split = name.len()
+        - if name.to_ascii_lowercase().ends_with(".leather.json") {
+            ".leather.json".len()
+        } else {
+            ".leather".len()
+        };
+    let (stem, extension) = name.split_at(split);
+    (1..=100)
+        .map(|n| match n {
+            1 => directory.join(name),
+            n => directory.join(format!("{stem} {n}{extension}")),
+        })
+        .find(|path| path.symlink_metadata().is_err())
+        .ok_or_else(|| format!("Too many copies of “{name}” already exist"))
 }
 
 /// What LPS last read from or wrote to a file.
@@ -514,17 +512,24 @@ mod tests {
     }
 
     #[test]
-    fn new_files_never_replace_existing_ones() {
+    fn copies_get_a_free_name_beside_existing_files() {
         let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("Wallet.leather");
-        assert!(write_new_file(&path, b"first").unwrap());
-        assert!(!write_new_file(&path, b"second").unwrap());
-        assert_eq!(fs::read(&path).unwrap(), b"first");
-        let names: Vec<_> = fs::read_dir(directory.path())
-            .unwrap()
-            .map(|item| item.unwrap().file_name())
-            .collect();
-        assert_eq!(names, ["Wallet.leather"]);
+        let root = directory.path();
+        assert_eq!(
+            unused_path(root, "Wallet.leather").unwrap(),
+            root.join("Wallet.leather")
+        );
+        fs::write(root.join("Wallet.leather"), "first").unwrap();
+        fs::create_dir(root.join("Wallet 2.leather")).unwrap();
+        assert_eq!(
+            unused_path(root, "Wallet.leather").unwrap(),
+            root.join("Wallet 3.leather")
+        );
+        fs::write(root.join("Old.leather.json"), "first").unwrap();
+        assert_eq!(
+            unused_path(root, "Old.leather.json").unwrap(),
+            root.join("Old 2.leather.json")
+        );
     }
 
     #[test]

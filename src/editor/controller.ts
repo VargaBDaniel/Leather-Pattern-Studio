@@ -5769,6 +5769,7 @@ export class Controller {
       this.cancel();
       await this.transact("load", emptyDocument());
       this.files.handle = null;
+      this.files.location = null;
       this.clearFileWarnings();
       this.collapsedGroups.clear(); this.selectedGroups = []; this.panelRevision++;
       this.name = "Untitled.leather";
@@ -5793,7 +5794,7 @@ export class Controller {
   }
   private async openWith(load: () => Promise<{ document: Doc; name: string; collapsedGroupIds?: string[] } | undefined>) {
     if (this.fileBusy) return;
-    const previousHandle = this.files.handle;
+    const previousHandle = this.files.handle, previousLocation = this.files.location;
     this.fileBusy = true;
     try {
       if (!(await this.confirmReplacement())) return;
@@ -5811,6 +5812,7 @@ export class Controller {
       this.notify();
     } catch (e) {
       this.files.handle = previousHandle;
+      this.files.location = previousLocation;
       this.fail(e);
     } finally {
       this.fileBusy = false;
@@ -5876,7 +5878,6 @@ export class Controller {
           : await this.files.save(doc, this.name, groups, options);
       if (result.outcome === "cancelled") return;
       if (result.outcome === "conflict") {
-        if (options.copy) throw Error(`${result.name} already exists. Try again.`);
         this.saveConflict = { reason: result.reason, name: result.name };
         this.notify();
         return;
@@ -5909,6 +5910,7 @@ export class Controller {
       this.collapsedGroups = new Set(value.collapsedGroupIds ?? []);
       this.selectedGroups = []; this.panelRevision++;
       this.files.handle = null;
+      this.files.location = null;
       this.clearFileWarnings();
       this.name = value.name;
       this.savedBaseline = "";

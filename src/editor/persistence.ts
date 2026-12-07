@@ -31,7 +31,7 @@ export async function recovery(
   }
 }
 /** Why a desktop save stopped before writing: see `save_project` in the desktop application. */
-export type SaveConflict = "changed" | "missing" | "exists";
+export type SaveConflict = "changed" | "missing";
 export type SaveResult =
   | { outcome: "saved" | "downloaded" | "cancelled"; name: string }
   | { outcome: "conflict"; reason: SaveConflict; name: string };
@@ -40,22 +40,31 @@ export type DiskState = "unchanged" | "changed" | "missing";
 type OpenedFile = { document: Doc; name: string; collapsedGroupIds?: string[] };
 type NativeSaveReply = { outcome: "saved"; name: string; token: number } | { outcome: "conflict"; reason: SaveConflict; name: string };
 export interface SaveOptions {
-  /** Write even though the file changed, vanished, or (for a new project) already exists. */
+  /** Write even though the file changed or vanished on disk. */
   overwrite?: boolean;
   /** Ask for a destination even when the project already has one ("Save as…"). */
   choose?: boolean;
 }
 export class ProjectFiles {
   handle: any = null;
+  /**
+   * Desktop token of the project's most recent file. Unlike {@link handle} it survives a rename,
+   * so the save dialog can start in that file's folder.
+   */
+  location: number | null = null;
+  private bind(token: number) {
+    this.handle = token;
+    this.location = token;
+  }
   private opened([text, name, token]: [string, string, number]): OpenedFile {
     const document = parseProject(text);
-    this.handle = token;
+    this.bind(token);
     return { document, name, collapsedGroupIds: projectCollapsedGroups(text) };
   }
   private saved(reply: NativeSaveReply | null, name: string): SaveResult {
     if (!reply) return { outcome: "cancelled", name };
     if (reply.outcome === "conflict") return reply;
-    this.handle = reply.token;
+    this.bind(reply.token);
     return { outcome: "saved", name: reply.name };
   }
   /** True when the project is bound to a desktop file, so disk checks and reloads apply. */
@@ -145,6 +154,7 @@ export class ProjectFiles {
         text,
         name,
         token: typeof this.handle === "number" ? this.handle : null,
+        location: this.location,
         overwrite: options.overwrite ?? false,
         choose: options.choose ?? false,
       });

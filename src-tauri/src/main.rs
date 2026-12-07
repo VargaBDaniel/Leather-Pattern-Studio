@@ -51,7 +51,7 @@ impl ProjectsFolder {
     fn path(&self) -> Option<PathBuf> {
         self.0.lock().ok()?.clone()
     }
-    /// The folder, when it currently exists, for dialogs and dialog-free saves.
+    /// The folder, when it currently exists, for dialogs to start in.
     fn available(&self) -> Option<PathBuf> {
         self.path().filter(|path| path.is_dir())
     }
@@ -64,8 +64,6 @@ enum Conflict {
     Changed,
     /// The file was moved or deleted since LPS last read or wrote it.
     Missing,
-    /// A new project would replace an existing file.
-    Exists,
 }
 
 #[derive(Serialize)]
@@ -199,13 +197,22 @@ fn project_disk_state(selected: State<'_, SelectedFile>, token: usize) -> Option
     selected.disk_state(token)
 }
 
+/// Where a save or export dialog starts: the folder of the file behind `location` when it still
+/// exists, otherwise the projects folder.
+fn dialog_directory(app: &tauri::AppHandle, location: Option<usize>) -> Option<PathBuf> {
+    app.state::<SelectedFile>()
+        .get(location)
+        .and_then(|(path, _)| path.parent().map(Path::to_path_buf))
+        .filter(|directory| directory.is_dir())
+        .or_else(|| app.state::<ProjectsFolder>().available())
+}
+
 /// Saves the project.
 ///
-/// - With a `token`, overwrites that file unless it changed or vanished on disk since LPS last
-///   read or wrote it; `overwrite` skips that check.
-/// - Without one, a set projects folder receives a new file named `name`, never replacing an
-///   existing file unless `overwrite` is set.
-/// - Otherwise, or when `choose` asks for "Save as…", a save dialog picks the destination.
+/// - With a `token` and without `choose`, overwrites that file unless it changed or vanished on
+///   disk since LPS last read or wrote it; `overwrite` skips that check.
+/// - Otherwise a save dialog picks the destination, starting in the folder of the file behind
+///   `location` (the project's last file, kept after a rename) or in the projects folder.
 #[tauri::command]
 async fn save_project(
     app: tauri::AppHandle,
@@ -213,6 +220,7 @@ async fn save_project(
     text: String,
     name: String,
     token: Option<usize>,
+    location: Option<usize>,
     overwrite: Option<bool>,
     choose: Option<bool>,
 ) -> Result<Option<SaveReply>, String> {
@@ -220,11 +228,13 @@ async fn save_project(
     if text.len() as u64 > MAX_PROJECT_BYTES {
         return Err("Project exceeds 10 MB".into());
     }
-    let (overwrite, choose) = (overwrite.unwrap_or(false), choose.unwrap_or(false));
-    let folder = app.state::<ProjectsFolder>().available();
-    let path = match (selected.get(token), choose) {
-        (Some((path, stamp)), false) => {
-            let state = match (overwrite, stamp) {
+    let bound = match choose.unwrap_or(false) {
+        false => selected.get(token),
+        true => None,
+    };
+    let path = match bound {
+        Some((path, stamp)) => {
+            let state = match (overwrite.unwrap_or(false), stamp) {
                 (false, Some(mut stamp)) => projects_folder::disk_state(&path, &mut stamp),
                 _ => DiskState::Unchanged,
             };
@@ -240,29 +250,14 @@ async fn save_project(
             write_file(&path, text.as_bytes())?;
             path
         }
-        (_, false) if folder.is_some() => {
-            let path = folder
-                .unwrap_or_default()
-                .join(projects_folder::project_file_name(&name)?);
-            if overwrite {
-                write_file(&path, text.as_bytes())?;
-            } else if !projects_folder::write_new_file(&path, text.as_bytes())? {
-                let name = file_name(&path)?;
-                return Ok(Some(SaveReply::Conflict {
-                    reason: Conflict::Exists,
-                    name,
-                }));
-            }
-            path
-        }
-        _ => {
+        None => {
             let mut dialog = app
                 .dialog()
                 .file()
                 .set_file_name(&name)
                 .add_filter("Leather project", &["leather"]);
-            if let Some(folder) = folder {
-                dialog = dialog.set_directory(folder);
+            if let Some(directory) = dialog_directory(&app, location.or(token)) {
+                dialog = dialog.set_directory(directory);
             }
             let Some(file) = dialog.blocking_save_file() else {
                 return Ok(None);
@@ -278,7 +273,7 @@ async fn save_project(
 }
 
 /// Saves a new file named `name` beside the file behind `token`, for keeping both versions
-/// after a conflict. Never replaces an existing file.
+/// after a conflict. A number is added to the name when another file already has it.
 #[tauri::command]
 async fn save_project_copy(
     selected: State<'_, SelectedFile>,
@@ -293,14 +288,9 @@ async fn save_project_copy(
         .get(Some(token))
         .ok_or("The project file is no longer available")?;
     let directory = original.parent().ok_or("Missing destination directory")?;
-    let path = directory.join(projects_folder::project_file_name(&name)?);
-    if !projects_folder::write_new_file(&path, text.as_bytes())? {
-        let name = file_name(&path)?;
-        return Ok(SaveReply::Conflict {
-            reason: Conflict::Exists,
-            name,
-        });
-    }
+    let path =
+        projects_folder::unused_path(directory, &projects_folder::project_file_name(&name)?)?;
+    write_file(&path, text.as_bytes())?;
     let name = file_name(&path)?;
     let token = selected.push(path.clone(), written_stamp(&path, text.as_bytes()))?;
     Ok(SaveReply::Saved { name, token })
