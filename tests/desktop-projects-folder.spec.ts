@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { manualScreenshot } from './manual-capture';
 
 /**
  * Drives the desktop projects folder UI against stubbed native commands. The stub stands in for
@@ -89,7 +90,7 @@ test('an unavailable folder is reported in Settings and the project browser', as
   await expect.poll(() => calls(page, 'open_project')).toEqual([{ requestId: null }]);
 });
 
-test('Open lists folder projects, filters them and opens the chosen one', async ({ page }) => {
+test('Open lists folder projects, filters them and opens the chosen one @manual', async ({ page }) => {
   await desktop(page, {
     desktop_target: 'linux-x86_64', release_list: [], projects_folder: folder,
     list_projects: {
@@ -97,6 +98,8 @@ test('Open lists folder projects, filters them and opens the chosen one', async 
       entries: [
         { path: 'Belt.leather', name: 'Belt.leather', folder: '', modified: 1764927000000, size: 10 },
         { path: 'Wallets/Card holder.leather', name: 'Card holder.leather', folder: 'Wallets', modified: 1764920000000, size: 10 },
+        { path: 'Wallets/Bifold wallet.leather', name: 'Bifold wallet.leather', folder: 'Wallets', modified: 1764830000000, size: 10 },
+        { path: 'Bags/Tote/Tote bag.leather', name: 'Tote bag.leather', folder: 'Bags/Tote', modified: 1764740000000, size: 10 },
       ],
     },
     open_folder_project: [project, 'Card holder.leather', 4],
@@ -105,8 +108,9 @@ test('Open lists folder projects, filters them and opens the chosen one', async 
   const browser = page.getByRole('dialog', { name: 'Projects' });
   await expect(browser).toContainText(folder.path);
   const list = browser.getByRole('list', { name: 'Projects in the folder' });
-  await expect(list.getByRole('button')).toHaveCount(2);
+  await expect(list.getByRole('button')).toHaveCount(4);
   await expect(list.getByRole('button').first()).toContainText('Belt');
+  await manualScreenshot(browser, "project-browser.png");
   await browser.getByRole('searchbox', { name: 'Filter projects' }).fill('wallets card');
   await expect(list.getByRole('button')).toHaveCount(1);
   await browser.getByRole('searchbox', { name: 'Filter projects' }).fill('missing');
@@ -118,7 +122,7 @@ test('Open lists folder projects, filters them and opens the chosen one', async 
   await expect(page.getByLabel('Project filename')).toHaveValue('Card holder');
 });
 
-test('a save conflict asks which version to keep and a disk change offers Reload', async ({ page }) => {
+test('a save conflict asks which version to keep and a disk change offers Reload @manual', async ({ page }) => {
   await desktop(page, {
     desktop_target: 'linux-x86_64', release_list: [], projects_folder: folder,
     list_projects: { truncated: false, entries: [{ path: 'Belt.leather', name: 'Belt.leather', folder: '', modified: null, size: 10 }] },
@@ -135,6 +139,7 @@ test('a save conflict asks which version to keep and a disk change offers Reload
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const conflict = page.getByRole('dialog', { name: 'File changed on disk' });
   await expect(conflict).toContainText('Belt.leather');
+  await manualScreenshot(conflict, "save-conflict.png");
   await conflict.getByRole('button', { name: 'Overwrite with my version', exact: true }).click();
   await expect(conflict).toBeHidden();
   expect(await calls(page, 'save_project')).toEqual([
