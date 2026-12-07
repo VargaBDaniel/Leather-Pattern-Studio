@@ -14,7 +14,7 @@ let refreshing: Promise<void> | undefined;
 function refresh(): Promise<void> {
   if (!isTauri()) return Promise.resolve();
   refreshing ??= invoke<FolderStatus | null>("projects_folder")
-    .then(value => { status.value = value; })
+    .then(value => { status.value = value; error.value = ""; })
     .catch(e => { error.value = String(e); })
     .finally(() => { refreshing = undefined; });
   return refreshing;

@@ -32,3 +32,13 @@ test("failures are reported without losing the current folder and block nothing 
   expect(state.error.value).toBe("");
   expect(state.status.value?.path).toBe("/other");
 });
+test("a successful refresh clears an earlier error", async () => {
+  const state = useProjectsFolder();
+  invoke.mockRejectedValueOnce("The projects folder is unavailable");
+  await state.refresh();
+  expect(state.error.value).toBe("The projects folder is unavailable");
+  invoke.mockResolvedValueOnce(folder);
+  await state.refresh();
+  expect(state.error.value).toBe("");
+  expect(state.status.value).toEqual(folder);
+});
