@@ -42,7 +42,7 @@ type NativeSaveReply = { outcome: "saved"; name: string; token: number } | { out
 export interface SaveOptions {
   /** Write even though the file changed or vanished on disk. */
   overwrite?: boolean;
-  /** Ask for a destination even when the project already has one ("Save as…"). */
+  /** Ask for a destination even when the project already has one ("Save to…"). */
   choose?: boolean;
 }
 export class ProjectFiles {

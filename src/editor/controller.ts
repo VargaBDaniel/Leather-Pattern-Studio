@@ -5849,8 +5849,8 @@ export class Controller {
     this.diskChange = change;
     this.notify();
   }
-  /** "Save as…": always asks for a destination. */
-  saveAs() {
+  /** "Save to…": always asks for a destination. */
+  saveTo() {
     return this.save({ choose: true });
   }
   /** Continues a save that stopped at {@link saveConflict}. */

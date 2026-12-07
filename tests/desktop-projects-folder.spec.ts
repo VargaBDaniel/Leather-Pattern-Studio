@@ -40,7 +40,7 @@ const project = JSON.stringify({ version: 5, shapes: [] });
 test('the website shows no desktop projects folder controls', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Rectangle (R)', exact: true })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Save as…', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save to…', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Projects folder' })).toHaveCount(0);
 });
@@ -147,20 +147,21 @@ test('a save conflict asks which version to keep and a disk change offers Reload
   await reply(page, 'save_project', { outcome: 'conflict', reason: 'missing', name: 'Belt.leather' });
   await page.keyboard.press('Control+s');
   const missing = page.getByRole('dialog', { name: 'File no longer on disk' });
-  await expect(missing).toBeVisible();
+  await expect(missing.getByRole('button', { name: 'Save to…', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(missing).toBeHidden();
   await expect(notice).toBeVisible();
 });
 
-test('new and renamed projects ask where to save and Save as always does', async ({ page }) => {
+test('new and renamed projects ask where to save and Save to always does', async ({ page }) => {
   await desktop(page, {
     desktop_target: 'linux-x86_64', release_list: [], projects_folder: folder,
     save_project: { outcome: 'saved', name: 'Untitled.leather', token: 1 },
   });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(async () => (await calls(page, 'save_project')).length).toBe(1);
-  await page.getByRole('button', { name: 'Save as…', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save to…', exact: true })).toHaveAttribute('title', 'Save to… (Ctrl/⌘+Shift+S)');
+  await page.keyboard.press('Control+Shift+S');
   await expect.poll(async () => (await calls(page, 'save_project')).length).toBe(2);
   // Enter renames and saves.
   await reply(page, 'save_project', null);

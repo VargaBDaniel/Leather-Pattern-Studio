@@ -36,7 +36,7 @@ const actions = computed<Action[]>(() => [
   { id: "new", label: "New", run: () => editor.newProject() },
   { id: "open", label: "Open", run: openProject },
   { id: "save", label: "Save", title: "Save (Ctrl/⌘+S)", run: () => editor.save() },
-  ...(isTauri() ? [{ id: "save-as", label: "Save as…", title: "Save as… (Ctrl/⌘+Shift+S)", run: () => editor.saveAs() }] : []),
+  ...(isTauri() ? [{ id: "save-to", label: "Save to…", title: "Save to… (Ctrl/⌘+Shift+S)", run: () => editor.saveTo() }] : []),
   ...(props.printActive ? [{ id: "export", label: "Export", run: props.exportPrint }] : []),
 ]);
 const menuActions = computed(() => actions.value.filter((action) => action.id !== "save"));

@@ -44,7 +44,7 @@ function closed() {
       </p>
       <div class="save-conflict-actions">
         <button type="button" :disabled="e.fileBusy" @click="choose('overwrite')">Save it again here</button>
-        <button type="button" :disabled="e.fileBusy" @click="choose('elsewhere')">Save as…</button>
+        <button type="button" :disabled="e.fileBusy" @click="choose('elsewhere')">Save to…</button>
         <button type="button" :disabled="e.fileBusy" @click="choose('cancel')">Cancel</button>
       </div>
     </template>

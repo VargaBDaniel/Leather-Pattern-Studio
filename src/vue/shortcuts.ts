@@ -88,7 +88,7 @@ export function handleShortcut(e: KeyboardEvent, openHelp: () => void) {
   }
   if (mod && e.shiftKey && e.key.toLowerCase() === "s" && isTauri()) {
     e.preventDefault();
-    void editor.saveAs();
+    void editor.saveTo();
     return;
   }
   if (
