@@ -29,8 +29,14 @@ async function load() {
     if (id === request) loading.value = false;
   }
 }
+/** Opens with an empty list, so nothing from an earlier listing can be chosen while loading. */
 async function open() {
+  request++;
   query.value = "";
+  entries.value = [];
+  truncated.value = false;
+  error.value = "";
+  loading.value = true;
   dialog.value?.showModal();
   await nextTick();
   filter.value?.focus();
@@ -74,7 +80,7 @@ function modified(time: number | null) {
       type="search"
       aria-label="Filter projects"
       placeholder="Filter projects"
-      @keydown.enter.prevent="choose(shown[0])"
+      @keydown.enter.prevent="loading || choose(shown[0])"
     />
     <p v-if="loading && !entries.length" role="status">Loading projects…</p>
     <p v-else-if="error" role="status">{{ error }}</p>

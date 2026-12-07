@@ -22,6 +22,8 @@ async function desktop(page: Page, replies: Record<string, unknown> = {}) {
         const value = w.desktopReplies[command];
         const reply = value?.queue ? (value.queue.length > 1 ? value.queue.shift() : value.queue[0]) : value;
         if (reply && typeof reply === 'object' && 'error' in reply) throw reply.error;
+        // `{ held: value }` replies wait until the test calls `window.release()`.
+        if (reply && typeof reply === 'object' && 'held' in reply) return new Promise((resolve) => { w.release = () => resolve(reply.held); });
         return reply ?? null;
       },
     };
@@ -218,4 +220,26 @@ test('exports start in the project folder, then where the project was last expor
     { name: 'A4.pdf', exported: 5, location: 1 },
     { name: 'A4.pdf', exported: 5, location: 1 },
   ]);
+});
+
+test('reopening the project browser never offers the previous list while loading', async ({ page }) => {
+  const entry = (name: string) => ({ path: name, name, folder: '', modified: null, size: 10 });
+  await desktop(page, {
+    desktop_target: 'linux-x86_64', release_list: [], projects_folder: folder,
+    list_projects: { truncated: false, entries: [entry('Belt.leather')] },
+  });
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const browser = page.getByRole('dialog', { name: 'Projects' });
+  const list = browser.getByRole('list', { name: 'Projects in the folder' });
+  await expect(list.getByRole('button')).toHaveText([/Belt/]);
+  await browser.getByRole('button', { name: 'Close', exact: true }).click();
+  await reply(page, 'list_projects', { held: { truncated: false, entries: [entry('Card.leather')] } });
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(browser.getByRole('status')).toHaveText('Loading projects…');
+  await expect(list).toHaveCount(0);
+  await browser.getByRole('searchbox', { name: 'Filter projects' }).press('Enter');
+  await expect(browser).toBeVisible();
+  await page.evaluate(() => (window as any).release());
+  await expect(list.getByRole('button')).toHaveText([/Card/]);
+  expect(await calls(page, 'open_folder_project')).toEqual([]);
 });
