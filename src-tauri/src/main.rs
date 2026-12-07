@@ -59,6 +59,28 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())
 }
 
+/// Folders that exports were saved to, addressed from the webview by 1-based tokens, so a
+/// project's next export starts where the last one went. They last only for the session and are
+/// never written to the project file.
+#[derive(Default)]
+struct ExportFolders(Mutex<Vec<PathBuf>>);
+
+impl ExportFolders {
+    fn get(&self, token: Option<usize>) -> Option<PathBuf> {
+        let id = token?.checked_sub(1)?;
+        self.0.lock().ok()?.get(id).cloned()
+    }
+    /// Returns the token for `folder`, reusing an existing one.
+    fn remember(&self, folder: PathBuf) -> Result<usize, String> {
+        let mut folders = self.0.lock().map_err(|e| e.to_string())?;
+        if let Some(id) = folders.iter().position(|known| *known == folder) {
+            return Ok(id + 1);
+        }
+        folders.push(folder);
+        Ok(folders.len())
+    }
+}
+
 /// The chosen projects folder, loaded from the settings file at startup.
 #[derive(Default)]
 struct ProjectsFolder(Mutex<Option<PathBuf>>);
@@ -411,23 +433,38 @@ async fn list_projects(folder: State<'_, ProjectsFolder>) -> Result<ProjectList,
     blocking(move || projects_folder::list(&root)).await?
 }
 
+/// Saves an export through a save dialog and returns a token for the folder it went to, or
+/// `None` when cancelled. The dialog starts in the folder behind `exported` (where the project was
+/// last exported), else as a project save would for `location`.
 #[tauri::command]
 async fn save_artifact(
     app: tauri::AppHandle,
+    exports: State<'_, ExportFolders>,
     name: String,
     bytes: Vec<u8>,
-) -> Result<bool, String> {
+    exported: Option<usize>,
+    location: Option<usize>,
+) -> Result<Option<usize>, String> {
     use tauri_plugin_dialog::DialogExt;
+    let previous = exports.get(exported);
+    let directory = match blocking(move || previous.filter(|folder| folder.is_dir())).await? {
+        Some(folder) => Some(folder),
+        None => dialog_directory(&app, location).await,
+    };
     let mut dialog = app.dialog().file().set_file_name(&name);
-    if let Some(folder) = app.state::<ProjectsFolder>().available().await {
-        dialog = dialog.set_directory(folder);
+    if let Some(directory) = directory {
+        dialog = dialog.set_directory(directory);
     }
     let Some(file) = dialog.blocking_save_file() else {
-        return Ok(false);
+        return Ok(None);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
+    let folder = path
+        .parent()
+        .ok_or("Missing destination directory")?
+        .to_path_buf();
     blocking(move || write_file(&path, &bytes)).await??;
-    Ok(true)
+    exports.remember(folder).map(Some)
 }
 #[tauri::command]
 async fn release_list() -> Result<serde_json::Value, String> {
@@ -595,6 +632,7 @@ fn main() {
             requests
         })))
         .manage(SelectedFile::default())
+        .manage(ExportFolders::default())
         .manage(QuitState::default())
         .setup(|app| {
             let folder = app.path().app_config_dir().ok().and_then(|config| {
@@ -690,6 +728,21 @@ mod tests {
         selected.update_stamp(token + 1, second, first);
         selected.update_stamp(0, second, first);
         assert_eq!(selected.get(Some(token)).unwrap().1, Some(second));
+    }
+    #[test]
+    fn export_folders_reuse_tokens_and_ignore_unknown_ones() {
+        let exports = ExportFolders::default();
+        let first = exports.remember(PathBuf::from("/exports/a")).unwrap();
+        let second = exports.remember(PathBuf::from("/exports/b")).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(
+            exports.remember(PathBuf::from("/exports/a")).unwrap(),
+            first
+        );
+        assert_eq!(exports.get(Some(second)), Some(PathBuf::from("/exports/b")));
+        assert_eq!(exports.get(Some(0)), None);
+        assert_eq!(exports.get(Some(3)), None);
+        assert_eq!(exports.get(None), None);
     }
     #[test]
     fn invalid_destination_does_not_replace_existing_project() {

@@ -91,3 +91,14 @@ test("an unbound project still tells the desktop save where its last file was", 
   expect(invoke).toHaveBeenLastCalledWith('save_project', expect.objectContaining({ token: null, location: 5 }));
   expect(files.location).toBe(5);
 });
+test("exports start where the project was last exported and cancelled exports keep that folder", async () => {
+  const files = new ProjectFiles(); files.location = 4;
+  invoke.mockResolvedValueOnce(2);
+  await files.saveExport(new Blob(["pdf"]), 'Belt.pdf');
+  expect(invoke).toHaveBeenLastCalledWith('save_artifact', { name: 'Belt.pdf', bytes: [112, 100, 102], exported: null, location: 4 });
+  expect(files.exportLocation).toBe(2);
+  invoke.mockResolvedValueOnce(null);
+  await files.saveExport(new Blob(["svg"]), 'Belt.svg');
+  expect(invoke).toHaveBeenLastCalledWith('save_artifact', expect.objectContaining({ exported: 2, location: 4 }));
+  expect(files.exportLocation).toBe(2);
+});

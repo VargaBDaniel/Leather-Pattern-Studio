@@ -5770,6 +5770,7 @@ export class Controller {
       await this.transact("load", emptyDocument());
       this.files.handle = null;
       this.files.location = null;
+      this.files.exportLocation = null;
       this.clearFileWarnings();
       this.collapsedGroups.clear(); this.selectedGroups = []; this.panelRevision++;
       this.name = "Untitled.leather";
@@ -5790,9 +5791,14 @@ export class Controller {
   }
   /** Replaces the editor's copy with the desktop file as it is now on disk. */
   reloadFromDisk() {
-    return this.openWith(() => this.files.reload());
+    return this.openWith(() => this.files.reload(), true);
   }
-  private async openWith(load: () => Promise<{ document: Doc; name: string; collapsedGroupIds?: string[] } | undefined>) {
+  /** Saves an export, starting where this project was last exported. */
+  saveExport(blob: Blob, filename: string) {
+    return this.files.saveExport(blob, filename);
+  }
+  /** `sameProject` keeps session state that belongs to the project, such as its export folder. */
+  private async openWith(load: () => Promise<{ document: Doc; name: string; collapsedGroupIds?: string[] } | undefined>, sameProject = false) {
     if (this.fileBusy) return;
     const previousHandle = this.files.handle, previousLocation = this.files.location;
     this.fileBusy = true;
@@ -5802,6 +5808,7 @@ export class Controller {
       if (!file) return;
       this.cancel();
       await this.transact("load", file.document);
+      if (!sameProject) this.files.exportLocation = null;
       this.clearFileWarnings();
       this.collapsedGroups = new Set(file.collapsedGroupIds ?? []);
       this.selectedGroups = []; this.panelRevision++;
@@ -5915,6 +5922,7 @@ export class Controller {
       this.selectedGroups = []; this.panelRevision++;
       this.files.handle = null;
       this.files.location = null;
+      this.files.exportLocation = null;
       this.clearFileWarnings();
       this.name = value.name;
       this.savedBaseline = "";

@@ -175,3 +175,38 @@ test('new and renamed projects ask where to save and Save to always does', async
   ]);
   await expect(page.getByRole('dialog', { name: 'File already exists' })).toHaveCount(0);
 });
+
+test('exports start in the project folder, then where the project was last exported', async ({ page }) => {
+  test.setTimeout(90000);
+  const piece = { id: 'piece', name: 'Piece', kind: 'rectangle', points: [{ x: 0, y: 0 }, { x: 80, y: 40 }], radius: 4, rotation: 0 };
+  const printable = JSON.stringify({
+    version: 17, shapes: [piece], stitchGroups: [],
+    objectTree: [{ kind: 'group', id: 'folder', name: 'Pattern', children: [{ kind: 'object', id: 'piece' }] }],
+  });
+  await desktop(page, {
+    desktop_target: 'linux-x86_64', release_list: [], projects_folder: folder,
+    list_projects: { truncated: false, entries: [{ path: 'Belt.leather', name: 'Belt.leather', folder: '', modified: null, size: 10 }] },
+    open_folder_project: [printable, 'Belt.leather', 1],
+    save_artifact: { queue: [5, null, 5] },
+  });
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Projects' }).getByRole('button', { name: /Belt/ }).click();
+  await expect(page.getByLabel('Project filename')).toHaveValue('Belt');
+  await page.getByRole('button', { name: 'Create print layout', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Import Piece', exact: true }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export print layout' });
+  const exportButton = dialog.getByRole('button', { name: 'Export', exact: true });
+  await expect(exportButton).toBeEnabled({ timeout: 40000 });
+  for (let n = 1; n <= 3; n++) {
+    await exportButton.click();
+    await expect.poll(async () => (await calls(page, 'save_artifact')).length).toBe(n);
+  }
+  const exports = await calls(page, 'save_artifact');
+  expect(exports.map(({ name, exported, location }: any) => ({ name, exported, location }))).toEqual([
+    { name: 'A4.pdf', exported: null, location: 1 },
+    { name: 'A4.pdf', exported: 5, location: 1 },
+    { name: 'A4.pdf', exported: 5, location: 1 },
+  ]);
+});

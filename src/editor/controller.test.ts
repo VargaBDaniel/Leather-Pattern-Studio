@@ -4504,4 +4504,18 @@ describe("desktop file conflicts", () => {
     expect(e.files.handle).toBe(3);
     expect(e.files.location).toBe(3);
   });
+  test("the export folder belongs to the open project: reloads keep it, other projects start fresh", async () => {
+    const e = editor();
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    const file = async () => ({ document: emptyDocument(), name: "Belt.leather" });
+    Object.assign(e.files, { exportLocation: 2, reload: vi.fn(file), openInFolder: vi.fn(file) });
+    await e.reloadFromDisk();
+    expect(e.files.exportLocation).toBe(2);
+    await e.openFromFolder("Belt.leather");
+    expect(e.files.exportLocation).toBeNull();
+    e.files.exportLocation = 3;
+    await e.newProject();
+    vi.unstubAllGlobals();
+    expect(e.files.exportLocation).toBeNull();
+  });
 });

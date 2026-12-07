@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { parseProject, type Doc } from "../model/project";
+import { saveArtifact } from "../platform";
 export type Recovery = { document: Doc; name: string; time: number; collapsedGroupIds?: string[] };
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -52,6 +53,11 @@ export class ProjectFiles {
    * so the save dialog can start in that file's folder.
    */
   location: number | null = null;
+  /**
+   * Desktop token of the folder this project was last exported to. It lasts for the session
+   * only and is never saved in the project file.
+   */
+  exportLocation: number | null = null;
   private bind(token: number) {
     this.handle = token;
     this.location = token;
@@ -70,6 +76,16 @@ export class ProjectFiles {
   /** True when the project is bound to a desktop file, so disk checks and reloads apply. */
   get nativeFile() {
     return isTauri() && typeof this.handle === "number";
+  }
+  /**
+   * Saves an export. On the desktop the dialog starts where this project was last exported,
+   * else in its file's folder, else in the projects folder.
+   */
+  async saveExport(blob: Blob, filename: string): Promise<void> {
+    if (!isTauri()) return saveArtifact(blob, filename);
+    const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
+    const folder = await invoke<number | null>("save_artifact", { name: filename, bytes, exported: this.exportLocation, location: this.location });
+    if (folder !== null) this.exportLocation = folder;
   }
   /** Opens a project listed in the desktop projects folder. */
   async openInFolder(path: string): Promise<OpenedFile> {
