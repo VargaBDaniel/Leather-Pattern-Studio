@@ -35,12 +35,28 @@ impl SelectedFile {
         });
         Ok(files.len())
     }
-    fn disk_state(&self, token: usize) -> Option<DiskState> {
-        let mut files = self.0.lock().ok()?;
-        let file = files.get_mut(token.checked_sub(1)?)?;
-        let stamp = file.stamp.as_mut()?;
-        Some(projects_folder::disk_state(&file.path, stamp))
+    /// Stores a stamp refreshed by a disk check, unless the entry changed while the check ran
+    /// without the lock.
+    fn update_stamp(&self, token: usize, before: Stamp, after: Stamp) {
+        let Ok(mut files) = self.0.lock() else {
+            return;
+        };
+        if let Some(file) = token.checked_sub(1).and_then(|id| files.get_mut(id)) {
+            if file.stamp == Some(before) {
+                file.stamp = Some(after);
+            }
+        }
     }
+}
+
+/// Runs file work on a blocking thread, so a slow network share or an on-demand cloud file
+/// cannot stall the async runtime that serves the other commands.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// The chosen projects folder, loaded from the settings file at startup.
@@ -52,8 +68,12 @@ impl ProjectsFolder {
         self.0.lock().ok()?.clone()
     }
     /// The folder, when it currently exists, for dialogs to start in.
-    fn available(&self) -> Option<PathBuf> {
-        self.path().filter(|path| path.is_dir())
+    async fn available(&self) -> Option<PathBuf> {
+        let path = self.path()?;
+        blocking(move || path.is_dir().then_some(path))
+            .await
+            .ok()
+            .flatten()
     }
 }
 
@@ -92,15 +112,19 @@ fn read_project(path: &Path) -> Result<(String, Stamp), String> {
     Ok((text, stamp))
 }
 
-fn written_stamp(path: &Path, bytes: &[u8]) -> Stamp {
-    Stamp::new(std::fs::metadata(path).ok().as_ref(), bytes)
+/// Writes a project and records what was written for later change detection.
+fn write_project(path: PathBuf, text: &str) -> Result<(PathBuf, Stamp), String> {
+    write_file(&path, text.as_bytes())?;
+    let stamp = Stamp::new(std::fs::metadata(&path).ok().as_ref(), text.as_bytes());
+    Ok((path, stamp))
 }
 
-fn open_selected(
+async fn open_selected(
     selected: &SelectedFile,
     path: PathBuf,
 ) -> Result<(String, String, usize), String> {
-    let (text, stamp) = read_project(&path)?;
+    let (text, stamp, path) =
+        blocking(move || read_project(&path).map(|(text, stamp)| (text, stamp, path))).await??;
     let name = file_name(&path)?;
     let token = selected.push(path, stamp)?;
     Ok((text, name, token))
@@ -157,7 +181,7 @@ async fn open_project(
             .dialog()
             .file()
             .add_filter("Leather project", &["leather", "json"]);
-        if let Some(folder) = app.state::<ProjectsFolder>().available() {
+        if let Some(folder) = app.state::<ProjectsFolder>().available().await {
             dialog = dialog.set_directory(folder);
         }
         let Some(file) = dialog.blocking_pick_file() else {
@@ -165,7 +189,7 @@ async fn open_project(
         };
         file.into_path().map_err(|e| e.to_string())?
     };
-    open_selected(&selected, path).map(Some)
+    open_selected(&selected, path).await.map(Some)
 }
 
 /// Opens a project listed in the projects folder by its folder-relative path.
@@ -176,7 +200,8 @@ async fn open_folder_project(
     path: String,
 ) -> Result<(String, String, usize), String> {
     let root = folder.path().ok_or("Choose a projects folder first")?;
-    open_selected(&selected, projects_folder::resolve_project(&root, &path)?)
+    let path = blocking(move || projects_folder::resolve_project(&root, &path)).await??;
+    open_selected(&selected, path).await
 }
 
 /// Reads the file behind `token` again, discarding the editor's copy.
@@ -188,23 +213,44 @@ async fn reload_project(
     let (path, _) = selected
         .get(Some(token))
         .ok_or("The project file is no longer available")?;
-    open_selected(&selected, path)
+    open_selected(&selected, path).await
 }
 
 /// Reports whether the file behind `token` changed on disk since LPS last read or wrote it.
+/// The check runs without holding the file list's lock, since it may read the whole file.
 #[tauri::command]
-fn project_disk_state(selected: State<'_, SelectedFile>, token: usize) -> Option<DiskState> {
-    selected.disk_state(token)
+async fn project_disk_state(
+    selected: State<'_, SelectedFile>,
+    token: usize,
+) -> Result<Option<DiskState>, String> {
+    let Some((path, Some(before))) = selected.get(Some(token)) else {
+        return Ok(None);
+    };
+    let (state, after) = blocking(move || {
+        let mut stamp = before;
+        (projects_folder::disk_state(&path, &mut stamp), stamp)
+    })
+    .await?;
+    selected.update_stamp(token, before, after);
+    Ok(Some(state))
 }
 
 /// Where a save or export dialog starts: the folder of the file behind `location` when it still
 /// exists, otherwise the projects folder.
-fn dialog_directory(app: &tauri::AppHandle, location: Option<usize>) -> Option<PathBuf> {
-    app.state::<SelectedFile>()
+async fn dialog_directory(app: &tauri::AppHandle, location: Option<usize>) -> Option<PathBuf> {
+    let file = app
+        .state::<SelectedFile>()
         .get(location)
-        .and_then(|(path, _)| path.parent().map(Path::to_path_buf))
-        .filter(|directory| directory.is_dir())
-        .or_else(|| app.state::<ProjectsFolder>().available())
+        .map(|(path, _)| path);
+    let folder = app.state::<ProjectsFolder>().path();
+    blocking(move || {
+        file.and_then(|path| path.parent().map(Path::to_path_buf))
+            .filter(|directory| directory.is_dir())
+            .or(folder.filter(|folder| folder.is_dir()))
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// Saves the project.
@@ -232,23 +278,28 @@ async fn save_project(
         false => selected.get(token),
         true => None,
     };
-    let path = match bound {
+    let (path, stamp) = match bound {
         Some((path, stamp)) => {
-            let state = match (overwrite.unwrap_or(false), stamp) {
-                (false, Some(mut stamp)) => projects_folder::disk_state(&path, &mut stamp),
-                _ => DiskState::Unchanged,
-            };
-            let reason = match state {
-                DiskState::Unchanged => None,
-                DiskState::Changed => Some(Conflict::Changed),
-                DiskState::Missing => Some(Conflict::Missing),
-            };
-            if let Some(reason) = reason {
-                let name = file_name(&path)?;
-                return Ok(Some(SaveReply::Conflict { reason, name }));
+            let check = !overwrite.unwrap_or(false);
+            let written = blocking(move || {
+                if let (true, Some(mut stamp)) = (check, stamp) {
+                    let reason = match projects_folder::disk_state(&path, &mut stamp) {
+                        DiskState::Unchanged => None,
+                        DiskState::Changed => Some(Conflict::Changed),
+                        DiskState::Missing => Some(Conflict::Missing),
+                    };
+                    if let Some(reason) = reason {
+                        let name = file_name(&path)?;
+                        return Ok(Err(SaveReply::Conflict { reason, name }));
+                    }
+                }
+                write_project(path, &text).map(Ok)
+            })
+            .await??;
+            match written {
+                Ok(written) => written,
+                Err(conflict) => return Ok(Some(conflict)),
             }
-            write_file(&path, text.as_bytes())?;
-            path
         }
         None => {
             let mut dialog = app
@@ -256,19 +307,18 @@ async fn save_project(
                 .file()
                 .set_file_name(&name)
                 .add_filter("Leather project", &["leather"]);
-            if let Some(directory) = dialog_directory(&app, location.or(token)) {
+            if let Some(directory) = dialog_directory(&app, location.or(token)).await {
                 dialog = dialog.set_directory(directory);
             }
             let Some(file) = dialog.blocking_save_file() else {
                 return Ok(None);
             };
             let path = file.into_path().map_err(|e| e.to_string())?;
-            write_file(&path, text.as_bytes())?;
-            path
+            blocking(move || write_project(path, &text)).await??
         }
     };
     let name = file_name(&path)?;
-    let token = selected.push(path.clone(), written_stamp(&path, text.as_bytes()))?;
+    let token = selected.push(path, stamp)?;
     Ok(Some(SaveReply::Saved { name, token }))
 }
 
@@ -287,18 +337,25 @@ async fn save_project_copy(
     let (original, _) = selected
         .get(Some(token))
         .ok_or("The project file is no longer available")?;
-    let directory = original.parent().ok_or("Missing destination directory")?;
-    let path =
-        projects_folder::unused_path(directory, &projects_folder::project_file_name(&name)?)?;
-    write_file(&path, text.as_bytes())?;
+    let name = projects_folder::project_file_name(&name)?;
+    let (path, stamp) = blocking(move || {
+        let directory = original.parent().ok_or("Missing destination directory")?;
+        write_project(projects_folder::unused_path(directory, &name)?, &text)
+    })
+    .await??;
     let name = file_name(&path)?;
-    let token = selected.push(path.clone(), written_stamp(&path, text.as_bytes()))?;
+    let token = selected.push(path, stamp)?;
     Ok(SaveReply::Saved { name, token })
 }
 
 #[tauri::command]
-fn projects_folder(folder: State<'_, ProjectsFolder>) -> Option<FolderStatus> {
-    folder.path().map(|path| projects_folder::status(&path))
+async fn projects_folder(
+    folder: State<'_, ProjectsFolder>,
+) -> Result<Option<FolderStatus>, String> {
+    let Some(path) = folder.path() else {
+        return Ok(None);
+    };
+    blocking(move || Some(projects_folder::status(&path))).await
 }
 
 /// Lets the user pick the projects folder and stores it in the application settings.
@@ -307,21 +364,25 @@ async fn choose_projects_folder(app: tauri::AppHandle) -> Result<Option<FolderSt
     use tauri_plugin_dialog::DialogExt;
     let state = app.state::<ProjectsFolder>();
     let mut dialog = app.dialog().file().set_title("Choose projects folder");
-    if let Some(folder) = state.available() {
+    if let Some(folder) = state.available().await {
         dialog = dialog.set_directory(folder);
     }
     let Some(folder) = dialog.blocking_pick_folder() else {
         return Ok(None);
     };
     let folder = folder.into_path().map_err(|e| e.to_string())?;
-    projects_folder::check_writable(&folder)?;
     let config = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&config).map_err(|e| e.to_string())?;
-    write_file(
-        &projects_folder::settings_path(&config),
-        projects_folder::setting_contents(&folder)?.as_bytes(),
-    )?;
-    let status = projects_folder::status(&folder);
+    let (folder, status) = blocking(move || {
+        projects_folder::check_writable(&folder)?;
+        std::fs::create_dir_all(&config).map_err(|e| e.to_string())?;
+        write_file(
+            &projects_folder::settings_path(&config),
+            projects_folder::setting_contents(&folder)?.as_bytes(),
+        )?;
+        let status = projects_folder::status(&folder);
+        Ok::<_, String>((folder, status))
+    })
+    .await??;
     *state.0.lock().map_err(|e| e.to_string())? = Some(folder);
     Ok(Some(status))
 }
@@ -330,10 +391,13 @@ async fn choose_projects_folder(app: tauri::AppHandle) -> Result<Option<FolderSt
 #[tauri::command]
 async fn clear_projects_folder(app: tauri::AppHandle) -> Result<(), String> {
     let config = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    match std::fs::remove_file(projects_folder::settings_path(&config)) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.to_string()),
-        _ => {}
-    }
+    blocking(
+        move || match std::fs::remove_file(projects_folder::settings_path(&config)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+            _ => Ok(()),
+        },
+    )
+    .await??;
     *app.state::<ProjectsFolder>()
         .0
         .lock()
@@ -344,7 +408,7 @@ async fn clear_projects_folder(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn list_projects(folder: State<'_, ProjectsFolder>) -> Result<ProjectList, String> {
     let root = folder.path().ok_or("Choose a projects folder first")?;
-    projects_folder::list(&root)
+    blocking(move || projects_folder::list(&root)).await?
 }
 
 #[tauri::command]
@@ -355,13 +419,14 @@ async fn save_artifact(
 ) -> Result<bool, String> {
     use tauri_plugin_dialog::DialogExt;
     let mut dialog = app.dialog().file().set_file_name(&name);
-    if let Some(folder) = app.state::<ProjectsFolder>().available() {
+    if let Some(folder) = app.state::<ProjectsFolder>().available().await {
         dialog = dialog.set_directory(folder);
     }
     let Some(file) = dialog.blocking_save_file() else {
         return Ok(false);
     };
-    write_file(&file.into_path().map_err(|e| e.to_string())?, &bytes)?;
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    blocking(move || write_file(&path, &bytes)).await??;
     Ok(true)
 }
 #[tauri::command]
@@ -609,6 +674,22 @@ mod tests {
         write_file(&path, b"old document").unwrap();
         write_file(&path, b"new").unwrap();
         assert_eq!(std::fs::read(path).unwrap(), b"new");
+    }
+    #[test]
+    fn disk_checks_store_refreshed_stamps_only_for_unchanged_entries() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("wallet.leather");
+        let (path, first) = write_project(path, "first").unwrap();
+        let (_, second) = write_project(path.clone(), "second").unwrap();
+        let selected = SelectedFile::default();
+        let token = selected.push(path.clone(), first).unwrap();
+        selected.update_stamp(token, second, second);
+        assert_eq!(selected.get(Some(token)).unwrap().1, Some(first));
+        selected.update_stamp(token, first, second);
+        assert_eq!(selected.get(Some(token)).unwrap().1, Some(second));
+        selected.update_stamp(token + 1, second, first);
+        selected.update_stamp(0, second, first);
+        assert_eq!(selected.get(Some(token)).unwrap().1, Some(second));
     }
     #[test]
     fn invalid_destination_does_not_replace_existing_project() {

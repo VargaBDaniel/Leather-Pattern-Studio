@@ -5833,16 +5833,20 @@ export class Controller {
     this.scheduleRecovery();
     this.notify();
   }
+  private diskChecking = false;
   /**
    * Checks whether the open desktop file changed on disk, for example through a sync service.
-   * Results that arrive after another file operation started are discarded.
+   * A check still running on a slow drive is not repeated, and results that arrive after
+   * another file operation started are discarded.
    */
   async checkDisk() {
-    if (this.fileBusy || !this.files.nativeFile) return;
+    if (this.fileBusy || this.diskChecking || !this.files.nativeFile) return;
     const handle = this.files.handle;
     let state;
+    this.diskChecking = true;
     try { state = await this.files.diskState(); }
     catch { return; }
+    finally { this.diskChecking = false; }
     if (this.fileBusy || this.files.handle !== handle) return;
     const change = state === "changed" || state === "missing" ? state : undefined;
     if (change === this.diskChange) return;

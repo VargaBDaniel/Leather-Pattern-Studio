@@ -4448,6 +4448,24 @@ describe("desktop file conflicts", () => {
     await e.checkDisk();
     expect(diskState).toHaveBeenCalledTimes(3);
   });
+  test("a slow disk check is not repeated while it runs", async () => {
+    const e = editor();
+    let finish!: (state: string) => void;
+    const diskState = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+    Object.assign(e.files, { nativeFile: true, handle: 1, diskState });
+    const first = e.checkDisk();
+    await e.checkDisk();
+    expect(diskState).toHaveBeenCalledTimes(1);
+    finish("changed");
+    await first;
+    expect(e.diskChange).toBe("changed");
+    diskState.mockRejectedValueOnce(Error("offline"));
+    await e.checkDisk();
+    diskState.mockResolvedValueOnce("unchanged");
+    await e.checkDisk();
+    expect(diskState).toHaveBeenCalledTimes(3);
+    expect(e.diskChange).toBeUndefined();
+  });
   test("renaming, new projects and opening clear file warnings", async () => {
     const e = editor();
     e.diskChange = "missing";
