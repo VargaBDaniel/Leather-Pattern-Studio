@@ -180,13 +180,13 @@ fn relative_text(root: &Path, path: &Path) -> Option<String> {
     Some(parts?.join("/"))
 }
 
-fn valid_component(part: &str) -> bool {
+/// Whether `part` is one folder or file name that listing could report: a single plain path
+/// component that is not hidden. Names that are valid on one platform only, such as `Belt: v2`
+/// on Linux and macOS, are accepted wherever the platform treats them as a single name.
+fn listed_component(part: &str) -> bool {
     let mut components = Path::new(part).components();
-    !part.is_empty()
-        && !part.starts_with('.')
-        && !part.contains(['/', '\\', ':'])
-        && !part.chars().any(char::is_control)
-        && matches!(components.next(), Some(Component::Normal(_)))
+    !part.starts_with('.')
+        && matches!(components.next(), Some(Component::Normal(name)) if name == part)
         && components.next().is_none()
 }
 
@@ -195,7 +195,7 @@ pub fn resolve_project(root: &Path, relative: &str) -> Result<PathBuf, String> {
     let refused = || "That project is not in the projects folder".to_string();
     let parts: Vec<&str> = relative.split('/').collect();
     if parts.len() > MAX_DEPTH + 1
-        || !parts.iter().all(|part| valid_component(part))
+        || !parts.iter().all(|part| listed_component(part))
         || !parts.last().is_some_and(|name| is_project_name(name))
     {
         return Err(refused());
@@ -228,7 +228,11 @@ pub fn project_file_name(name: &str) -> Result<String, String> {
     };
     let stem = name.split('.').next().unwrap_or_default().trim();
     let invalid = |reason: &str| Err(format!("“{name}” cannot be used as a filename: {reason}"));
-    if !valid_component(&name) || name.contains(['<', '>', '"', '|', '?', '*']) {
+    // New names must be valid on every platform, so a synced project opens everywhere.
+    if !listed_component(&name)
+        || name.contains(['/', '\\', ':', '<', '>', '"', '|', '?', '*'])
+        || name.chars().any(char::is_control)
+    {
         return invalid("remove characters such as / \\ : * ? \" < > | and leading dots");
     }
     if stem.is_empty() {
@@ -448,6 +452,34 @@ mod tests {
     }
 
     #[test]
+    fn every_listed_project_resolves() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        fs::create_dir(root.join("Belts")).unwrap();
+        let mut names = vec![
+            "Belts/Card.leather",
+            "Belt: v2.leather",
+            "Wallet #3 (old).leather.json",
+        ];
+        if cfg!(unix) {
+            names.extend(["Belts/a\\b.leather", "Tab\tname.leather"]);
+        }
+        for name in &names {
+            fs::write(root.join(name), "{}").unwrap();
+        }
+        let listed = list(root).unwrap().entries;
+        assert_eq!(listed.len(), names.len());
+        for entry in listed {
+            assert_eq!(
+                resolve_project(root, &entry.path).unwrap(),
+                root.join(&entry.path).canonicalize().unwrap(),
+                "{}",
+                entry.path
+            );
+        }
+    }
+
+    #[test]
     fn resolution_refuses_traversal_and_non_projects() {
         let outside = tempfile::tempdir().unwrap();
         fs::write(outside.path().join("Other.leather"), "{}").unwrap();
@@ -500,6 +532,8 @@ mod tests {
             "a\\b",
             ".hidden",
             "C:Wallet",
+            "Belt: v2",
+            "Tab\tname",
             "Wal*let",
             "CON",
             "nul.leather",
