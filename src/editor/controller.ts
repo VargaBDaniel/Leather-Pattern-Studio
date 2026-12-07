@@ -5864,13 +5864,19 @@ export class Controller {
   saveTo() {
     return this.save({ choose: true });
   }
-  /** Continues a save that stopped at {@link saveConflict}. */
+  /**
+   * Continues a save that stopped at {@link saveConflict}. Cancelling needs no file access, so it
+   * also works while another file operation runs; the dialog closes on Escape regardless.
+   */
   async resolveSaveConflict(choice: "overwrite" | "copy" | "elsewhere" | "reload" | "cancel") {
-    if (this.fileBusy || !this.saveConflict) return;
+    if (!this.saveConflict) return;
     if (choice === "cancel") {
       this.saveConflict = undefined;
       this.notify();
-    } else if (choice === "overwrite") await this.save({ overwrite: true });
+      return;
+    }
+    if (this.fileBusy) return;
+    if (choice === "overwrite") await this.save({ overwrite: true });
     else if (choice === "elsewhere") await this.save({ choose: true });
     else if (choice === "copy") await this.save({ copy: true });
     else await this.reloadFromDisk();

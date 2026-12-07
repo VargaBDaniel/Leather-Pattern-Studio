@@ -4518,4 +4518,20 @@ describe("desktop file conflicts", () => {
     vi.unstubAllGlobals();
     expect(e.files.exportLocation).toBeNull();
   });
+  test("cancelling a conflict while a file operation runs closes it, so the next conflicting save asks again", async () => {
+    const e = editor();
+    await e.commit({ version: 5, shapes: [shape] });
+    const save = vi.fn(async () => ({ outcome: "conflict", reason: "changed", name: "wallet.leather" }));
+    Object.assign(e.files, { save });
+    await e.save();
+    expect(e.saveConflict?.reason).toBe("changed");
+    e.fileBusy = true;
+    await e.resolveSaveConflict("overwrite");
+    expect(save).toHaveBeenCalledTimes(1);
+    await e.resolveSaveConflict("cancel");
+    expect(e.saveConflict).toBeUndefined();
+    e.fileBusy = false;
+    await e.save();
+    expect(e.saveConflict?.reason).toBe("changed");
+  });
 });
