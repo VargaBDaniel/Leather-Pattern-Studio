@@ -106,6 +106,16 @@ pub struct ProjectList {
 /// Lists projects below `root`, newest first. Hidden entries (such as `.obsidian` and `.trash`)
 /// and symbolic links are skipped, so listing never leaves the folder.
 pub fn list(root: &Path) -> Result<ProjectList, String> {
+    list_within(root, MAX_PROJECTS, MAX_VISITED)
+}
+
+/// [`list`] with explicit bounds: at most `max_projects` projects, examining at most
+/// `max_visited` directory entries. The list is truncated only when a bound stops it.
+fn list_within(
+    root: &Path,
+    max_projects: usize,
+    max_visited: usize,
+) -> Result<ProjectList, String> {
     let unavailable = |_| "The projects folder is unavailable".to_string();
     let root = root.canonicalize().map_err(unavailable)?;
     std::fs::read_dir(&root).map_err(unavailable)?;
@@ -117,7 +127,7 @@ pub fn list(root: &Path) -> Result<ProjectList, String> {
         };
         for item in items.flatten() {
             visited += 1;
-            if visited > MAX_VISITED || entries.len() >= MAX_PROJECTS {
+            if visited > max_visited {
                 truncated = true;
                 break 'walk;
             }
@@ -137,6 +147,10 @@ pub fn list(root: &Path) -> Result<ProjectList, String> {
                     stack.push((item.path(), depth + 1));
                 }
             } else if kind.is_file() && is_project_name(name) {
+                if entries.len() >= max_projects {
+                    truncated = true;
+                    break 'walk;
+                }
                 let path = item.path();
                 let Some(relative) = relative_text(&root, &path) else {
                     continue;
@@ -449,6 +463,22 @@ mod tests {
         assert!(list(root).unwrap().entries.is_empty());
         assert!(resolve_project(root, "Linked/Secret.leather").is_err());
         assert!(resolve_project(root, "Escape.leather").is_err());
+    }
+
+    #[test]
+    fn listing_is_truncated_only_when_a_bound_stops_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        for name in ["A.leather", "B.leather", "notes.md", "photo.jpg"] {
+            fs::write(root.join(name), "{}").unwrap();
+        }
+        let full = list_within(root, 2, 100).unwrap();
+        assert_eq!((full.entries.len(), full.truncated), (2, false));
+        assert!(!list_within(root, 2, 4).unwrap().truncated);
+        assert!(list_within(root, 2, 3).unwrap().truncated);
+        fs::write(root.join("C.leather"), "{}").unwrap();
+        let limited = list_within(root, 2, 100).unwrap();
+        assert_eq!((limited.entries.len(), limited.truncated), (2, true));
     }
 
     #[test]
