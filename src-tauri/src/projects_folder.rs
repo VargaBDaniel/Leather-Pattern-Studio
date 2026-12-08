@@ -196,10 +196,12 @@ fn relative_text(root: &Path, path: &Path) -> Option<String> {
 
 /// Whether `part` is one folder or file name that listing could report: a single plain path
 /// component that is not hidden. Names that are valid on one platform only, such as `Belt: v2`
-/// on Linux and macOS, are accepted wherever the platform treats them as a single name.
+/// on Linux and macOS, are accepted wherever the platform treats them as a single name. Windows
+/// file names cannot contain `:`, which there names an alternate data stream of another file.
 fn listed_component(part: &str) -> bool {
     let mut components = Path::new(part).components();
     !part.starts_with('.')
+        && !(cfg!(windows) && part.contains(':'))
         && matches!(components.next(), Some(Component::Normal(name)) if name == part)
         && components.next().is_none()
 }
@@ -486,13 +488,13 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
         fs::create_dir(root.join("Belts")).unwrap();
-        let mut names = vec![
-            "Belts/Card.leather",
-            "Belt: v2.leather",
-            "Wallet #3 (old).leather.json",
-        ];
+        let mut names = vec!["Belts/Card.leather", "Wallet #3 (old).leather.json"];
         if cfg!(unix) {
-            names.extend(["Belts/a\\b.leather", "Tab\tname.leather"]);
+            names.extend([
+                "Belt: v2.leather",
+                "Belts/a\\b.leather",
+                "Tab\tname.leather",
+            ]);
         }
         for name in &names {
             fs::write(root.join(name), "{}").unwrap();
@@ -538,6 +540,18 @@ mod tests {
         ] {
             assert!(resolve_project(&root, refused).is_err(), "{refused}");
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn resolution_refuses_alternate_data_streams_on_windows() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        // NTFS stores this as the stream " v2.leather" of a file named "Belt".
+        fs::write(root.join("Belt: v2.leather"), "{}").unwrap();
+        assert!(list(root).unwrap().entries.is_empty());
+        assert!(!listed_component("Belt: v2.leather"));
+        assert!(resolve_project(root, "Belt: v2.leather").is_err());
     }
 
     #[test]
