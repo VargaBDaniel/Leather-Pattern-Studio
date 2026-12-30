@@ -6,7 +6,7 @@ A Rust core compiled with wasm-pack runs in a dedicated Web Worker and owns type
 
 Version-5 documents store IDs, names, primitive kinds, local defining points, corner radius, rotation and an optional affine transform. Shapes use double-precision millimetres. Circles use centre plus radius endpoint; rectangles/ellipses use opposite corners; lines and polylines use vertices. Rotation is around the primitive's centre. Uniform group scaling preserves circles. Imported version-1 stitch parameters remain inactive metadata. Unsupported or invalid projects never replace the current document.
 
-Browser file handles provide native saves where available, with explicitly reported downloads elsewhere. Debounced IndexedDB snapshots provide recovery after all committed changes, including undo/redo. A production-only service worker precaches the application, worker and Wasm. Each build gets a separate cache; updates wait for explicit activation so active sessions are not replaced.
+Browser file handles provide native saves where available, with explicitly reported downloads elsewhere. The desktop application (Tauri) owns all filesystem access: the webview receives no filesystem plugin and addresses files only through opaque tokens. The optional desktop projects folder is stored in the native configuration directory; the webview names folder projects by relative paths that the native side validates and resolves inside the folder, and export folders are likewise remembered natively for the session only. Desktop saves compare each file's length, modification time and content hash with what was last read or written, so changes from sync services are reported before overwriting. Native file work runs on blocking threads so slow or on-demand cloud files cannot stall the window. Debounced IndexedDB snapshots provide recovery after all committed changes, including undo/redo. A production-only service worker precaches the application, worker and Wasm. Each build gets a separate cache; updates wait for explicit activation so active sessions are not replaced.
 
 All builds, dependency installation, development and tests run through Podman on Bluefin. The immutable host is not modified. Browser delivery supports Linux, Windows and macOS without native packaging; automated browser-engine checks do not replace physical OS/device input validation.
 
@@ -15,6 +15,12 @@ Vue single-file components live in `src/vue/`. The controller stays outside Vue 
 Circular arcs retain their center, defining radius point, rotation and signed sweep. Earlier project versions migrate on load; display precision never rounds stored coordinates.
 
 Transform sessions are controller-owned previews. Selection does not activate a transform. Dedicated gizmos and numeric controls share a session; Apply commits once through Rust and cancellation invalidates pending worker responses. Version-5 shapes optionally store an affine matrix in Canvas convention (`x′ = a*x + c*y + e`, `y′ = b*x + d*y + f`), applied after primitive rotation about its local center. Parametric curve centers and basis vectors are transformed exactly for rendering, extrema, snapping, picking, and marquee selection. Primitives and inactive legacy metadata remain intact.
+
+## Plugins
+
+Plugins are single JavaScript files stored in their own IndexedDB database and loaded as `blob:` modules after the interface is mounted. They are deliberately not sandboxed: they share the page, its network access and, on the desktop, the webview's native commands. The [plugin guide](plugins.md) describes the public API.
+
+`src/plugins/registry.ts` holds what running plugins added. The interface reads it to build the tool rail, sidebar, header and tool search, and shows its built-in order while it is empty. Plugin tools use the same preview session as built-in tools: the controller recomputes the preview from the unchanged document and commits it through Rust as one transaction. Plugin callbacks run guarded, so an error is reported against its plugin. A marker kept during startup detects plugins that froze the editor and pauses all plugins on the next start.
 
 ## Stitch runs and transfer placement
 

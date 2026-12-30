@@ -58,7 +58,7 @@ tools/dev/run.sh fast    # type check and unit tests
 tools/dev/run.sh check   # Rust tests, production build and browser tests
 ```
 
-See the [contributor guidelines](AGENTS.md), [architecture notes](docs/architecture.md) and [development workflow](docs/deployment.md) for more. Pull requests go to `dev`.
+See the [contributor guidelines](AGENTS.md), [architecture notes](docs/architecture.md), [plugin guide](docs/plugins.md) and [development workflow](docs/deployment.md) for more. Pull requests go to `dev`.
 
 ## License
 

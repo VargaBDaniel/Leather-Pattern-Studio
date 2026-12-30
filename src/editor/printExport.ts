@@ -1,4 +1,5 @@
 import { saveArtifact } from "../platform";
+import { t, errorText } from "../i18n";
 import fontUrl from "../assets/fonts/PrintSans.ttf?url";
 import { orderedPrintPages, pageSvg } from "./printScene";
 import type { Doc } from "../model/project";
@@ -18,7 +19,8 @@ function fontData(url: string) {
 }
 async function loadFont(url: string) {
   const response = await fetch(url);
-  if (!response.ok) throw Error("Could not load print font");
+  if (!response.ok)
+    throw Error(t(url === fontUrl ? "printExport.errors.printFont" : "printExport.errors.textFont"));
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -51,7 +53,7 @@ export function svgImage(svg: string): Promise<HTMLImageElement> {
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(Error("Could not render print artwork"));
+      reject(Error(t("printExport.errors.render")));
     };
     image.src = url;
   });
@@ -173,14 +175,14 @@ export async function generatePrint(
       canvas.width = Math.round((layout.width / 25.4) * 300);
       canvas.height = Math.round((layout.height / 25.4) * 300);
       if (canvas.width * canvas.height > 100_000_000)
-        throw Error("Paper is too large for a 300 DPI PNG; choose PDF or SVG");
+        throw Error(t("printExport.errors.pngSize"));
       const image = await svgImage(page.svg);
       canvas
         .getContext("2d")!
         .drawImage(image, 0, 0, canvas.width, canvas.height);
       const png = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(Error("PNG encoding failed"))),
+          (b) => (b ? resolve(b) : reject(Error(t("printExport.errors.png")))),
           "image/png",
         ),
       );
@@ -202,6 +204,9 @@ export async function generatePrint(
     pages,
   };
 }
-export function downloadArtifact(artifact: PrintArtifact) {
-  void saveArtifact(artifact.blob, artifact.filename).catch(error => alert(String(error)));
+export function downloadArtifact(
+  artifact: PrintArtifact,
+  save: (blob: Blob, filename: string) => Promise<void> = saveArtifact,
+) {
+  void save(artifact.blob, artifact.filename).catch(error => alert(errorText(error)));
 }
