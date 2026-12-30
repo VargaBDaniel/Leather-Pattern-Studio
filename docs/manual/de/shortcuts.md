@@ -17,6 +17,7 @@ Klicken Sie auf die Zeichenfläche, bevor Sie Tastenkürzel mit einzelnen Buchst
 | F2 auf einer Objektzeile | Umbenennen |
 | Strg/⌘+G | Auswahl gruppieren |
 | ? | Handbuch öffnen |
+| Strg/⌘+Alt+Umschalt+P | Ohne [Plugins](#plugins/if-a-plugin-causes-problems) neu laden |
 | ⌘+Q (macOS-Desktop) | Anwendung beenden; fragt vor dem Verwerfen ungespeicherter Änderungen |
 
 Kopieren und Einfügen funktioniert zwischen Modell und Druck-Tabs sowie über Browser-Tabs hinweg. Eingefügte Objekte sind unabhängig, auch Kopien verknüpfter Druckobjekte. Nach **Stil kopieren** überträgt Strg/⌘+V stattdessen den Stil; kopieren Sie erneut Objekte, um wieder Objekte einzufügen. Siehe [Auswahl](#selection).

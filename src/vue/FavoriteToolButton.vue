@@ -4,6 +4,9 @@ import { editor } from "../editor/instance";
 import { useEditor } from "./useEditor";
 import { toolCatalog, toolName } from "./toolCatalog";
 import { t } from "../i18n";
+import { findPluginTool } from "../plugins/registry";
+import { activatePluginTool, pluginToolAvailable } from "../plugins/tools";
+import { shortcutLabel } from "../plugins/shortcut";
 import ToolIcon from "./ToolIcon.vue";
 import type { SegmentTransformTool } from "../editor/controller";
 const props = defineProps<{ id: string; label?: string; shortcut?: string }>();
@@ -14,6 +17,8 @@ type Operation = "subtract" | "intersect" | "exclude";
 /** How each catalog tool is enabled, shown as pressed and started. */
 const behavior = computed((): { disabled: boolean; pressed: boolean; activate: () => unknown; title?: string } | null => {
   const ed = e.value, id = props.id;
+  const plugin = findPluginTool(id);
+  if (plugin) return { disabled: !pluginToolAvailable(plugin), pressed: ed.pluginTool?.key === id, activate: () => activatePluginTool(id) };
   switch (id) {
     case "rectangular-array": case "radial-array": {
       const kind = id === "rectangular-array" ? "rectangular" : "radial";
@@ -55,7 +60,11 @@ const behavior = computed((): { disabled: boolean; pressed: boolean; activate: (
   }
   return null;
 });
-const entry = computed(() => toolCatalog.find((tool) => tool[0] === props.id));
+const entry = computed((): [id: string, shortcut: string] | undefined => {
+  const plugin = findPluginTool(props.id);
+  if (plugin) return [plugin.key, plugin.shortcut ? shortcutLabel(plugin.shortcut) : ""];
+  return toolCatalog.find((tool) => tool[0] === props.id);
+});
 function activate() {
   emit("activated");
   behavior.value?.activate();
@@ -68,7 +77,7 @@ function activate() {
     :aria-label="toolName(id)"
     :title="behavior.title ?? (entry[1] ? $t('favorites.withShortcut', { tool: toolName(id), key: entry[1] }) : toolName(id))"
     :aria-pressed="behavior.pressed"
-    :aria-keyshortcuts="entry[1] ? entry[1].toLowerCase() : undefined"
+    :aria-keyshortcuts="entry[1] ? entry[1].toLowerCase().replace('ctrl', 'control') : undefined"
     @click="activate"
   >
     <ToolIcon :id="id" />

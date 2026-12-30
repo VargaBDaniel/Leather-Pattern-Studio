@@ -17,6 +17,7 @@ Haz clic en el lienzo antes de usar los atajos de una sola letra. Mientras escri
 | F2 en una fila de objeto | Cambiar nombre |
 | Ctrl/⌘+G | Agrupar la selección |
 | ? | Abrir el manual |
+| Ctrl/⌘+Alt+Mayús+P | Recargar sin [complementos](#plugins/if-a-plugin-causes-problems) |
 | ⌘+Q (escritorio en macOS) | Salir de la aplicación; pregunta antes de descartar los cambios sin guardar |
 
 Copiar y pegar funciona entre el Modelo y las pestañas de impresión, y entre pestañas del navegador. Los objetos pegados son independientes, incluidas las copias de objetos de impresión vinculados. Después de **Copiar estilo**, Ctrl/⌘+V aplica en su lugar el estilo; vuelve a copiar objetos para volver a pegar objetos. Consulta [selección](#selection).

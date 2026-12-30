@@ -107,7 +107,7 @@ header {
 .header-actions > button {
   background: transparent;
 }
-.header-actions > button:nth-child(3) {
+.header-actions > button.header-save {
   background: #e4ae79;
   color: #191c20;
 }

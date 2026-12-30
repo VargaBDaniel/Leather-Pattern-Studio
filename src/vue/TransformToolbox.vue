@@ -12,6 +12,7 @@ import StitchToolbox from "./StitchToolbox.vue";
 import StitchToolbar from "./StitchToolbar.vue";
 import AlignToolbox from "./AlignToolbox.vue";
 import CalibrationToolbox from "./CalibrationToolbox.vue";
+import PluginToolbox from "./PluginToolbox.vue";
 import ToolPopover from "./ToolPopover.vue";
 import TransformFields from "./TransformFields.vue";
 import { transformHeading, transformHelp } from "./transformText";
@@ -181,6 +182,7 @@ const squareSelection = computed(() => e.value.active.some(s => s.kind === "size
     </ToolPopover>
     <AlignToolbox v-if="e.alignActive" />
     <CalibrationToolbox v-if="e.calibrationActive" />
+    <PluginToolbox v-if="e.pluginTool" />
     <ToolPopover v-if="e.offsetActive" :heading="$t('offset.heading')" :aria-label="$t('popover.settings', { tool: $t('offset.heading') })"
       :apply-disabled="!e.canApplyOffset" :apply="() => editor.applyOffset()" :cancel="cancel">
       <ToolObjectPicker /><hr>

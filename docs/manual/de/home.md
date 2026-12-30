@@ -11,4 +11,5 @@ Beginnen Sie mit [Ihrem ersten Schnittmuster](#getting-started): vom exakten Rec
 - **Ihre Arbeit beschriften:** [Text](#text), [Pfeile und Maßhilfen](#indicators).
 - **Papierschnittmuster vorbereiten:** [Drucklayouts und Export](#printing).
 - **Ihre Arbeit sichern:** [Speichern, Wiederöffnen, Wiederherstellung und Offline-Nutzung](#files).
+- **Den Editor erweitern:** [Plugins installieren und verwalten](#plugins).
 - **Ein Bedienelement finden:** [Arbeitsbereich](#workspace), [Tastenkürzel](#shortcuts), [Fehlerbehebung](#troubleshooting).

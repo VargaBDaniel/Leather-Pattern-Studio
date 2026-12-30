@@ -2,6 +2,7 @@ import { isIndicator } from "../model/indicators";
 import { variants, pointCount, type Mode } from "./construction";
 import { groupKeys, transformShortcuts } from "../vue/tools";
 import { toolName } from "../vue/toolCatalog";
+import { findPluginTool } from "../plugins/registry";
 import { t } from "../i18n";
 export interface HintState {
   mode: Mode;
@@ -20,6 +21,7 @@ export interface HintState {
   transformTool: "move" | "rotate" | "scale" | "mirror" | "corner" | null;
   offsetActive?: boolean;
   alignActive?: boolean;
+  pluginTool?: { key: string } | null;
   calibration?: { stage: "point1" | "point2" | "review"; confirmed?: unknown } | null;
   trimMode?: boolean;
   objectPicker?: boolean;
@@ -64,6 +66,7 @@ function canvasHelp(s: HintState, hint: EditorHint): EditorHint {
     s.offsetActive ||
     s.alignActive ||
     s.calibration ||
+    s.pluginTool ||
     s.stitchMode ||
     s.objectPicker ||
     s.trimMode
@@ -422,6 +425,12 @@ function buildHint(
       if (s.calibration.stage === "point2" || s.calibration.confirmed) add("angle", t("hint.gestures.shift"), t("hint.controls.constrain45"));
       add("cancel", t("hint.gestures.esc"), s.calibration.confirmed ? t("hint.controls.keepPreviousPoint") : s.calibration.stage === "point2" ? t("hint.controls.pickPoint1Again") : t("hint.controls.discardCalibration"));
     }
+  } else if (s.pluginTool) {
+    const tool = findPluginTool(s.pluginTool.key)?.item;
+    action = tool?.description || t("plugins.toolHint", { tool: tool?.name ?? "" });
+    add("apply", t("hint.gestures.enterRightClick"), t("hint.controls.apply"));
+    add("values", t("hint.gestures.tab"), t("hint.controls.editValues"));
+    add("cancel", t("hint.gestures.esc"), t("hint.controls.discardPreview"));
   } else if (s.offsetActive) {
     action = t("hint.actions.enterSignedDistanceChooseSharp");
     add("apply", t("hint.gestures.enterRightClick"), t("hint.controls.createOffsetOutlines"));

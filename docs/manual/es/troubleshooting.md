@@ -15,6 +15,9 @@ Guarda todo el trabajo accesible antes de recargar. Si el inicio da un error o s
 ## Una herramienta o una propiedad está desactivada
 Comprueba si la selección está bloqueada o no es compatible con la herramienta. Termina o cancela los dibujos, las transformaciones o las sesiones de costura en curso antes de cambiar propiedades. Usa el Modelo para editar la geometría de origen.
 
+## Un complemento falla o bloquea el editor
+Pulsa Ctrl/⌘+Alt+Mayús+P para recargar sin complementos y después desactiva o elimina el complemento en **Ajustes → Complementos → Gestionar…**. Consulta [Si un complemento causa problemas](#plugins/if-a-plugin-causes-problems).
+
 ## La recuperación no está disponible
 Guarda archivos de proyecto con regularidad. El acceso al almacenamiento del navegador y su persistencia dependen de los ajustes del navegador.
 

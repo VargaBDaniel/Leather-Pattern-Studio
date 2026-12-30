@@ -15,6 +15,9 @@ Speichern Sie alle erreichbare Arbeit, bevor Sie neu laden. Meldet der Start ein
 ## Ein Werkzeug oder eine Eigenschaft ist deaktiviert
 Prüfen Sie, ob die Auswahl gesperrt oder für das Werkzeug ungeeignet ist. Schließen Sie laufende Zeichnungen, Transformationen oder Nahtbearbeitungen ab oder brechen Sie sie ab, bevor Sie Eigenschaften ändern. Quellgeometrie bearbeiten Sie im Modell.
 
+## Ein Plugin schlägt fehl oder blockiert den Editor
+Drücken Sie Strg/⌘+Alt+Umschalt+P, um ohne Plugins neu zu laden, und schalten Sie das Plugin dann unter **Einstellungen → Plugins → Verwalten…** aus oder entfernen Sie es. Siehe [Wenn ein Plugin Probleme verursacht](#plugins/if-a-plugin-causes-problems).
+
 ## Die Wiederherstellung ist nicht verfügbar
 Speichern Sie Projektdateien regelmäßig. Zugriff auf den Browserspeicher und dessen Dauerhaftigkeit hängen von den Browsereinstellungen ab.
 

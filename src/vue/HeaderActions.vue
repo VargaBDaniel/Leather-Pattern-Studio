@@ -17,6 +17,9 @@ import { useEditor } from "./useEditor";
 import BugReport from "./BugReport.vue";
 import ReleaseNotes from "./ReleaseNotes.vue";
 import ProjectBrowser from "./ProjectBrowser.vue";
+import PluginMenu from "./PluginMenu.vue";
+import { usePluginFileActions } from "./usePluginFileActions";
+import { arranged } from "../plugins/registry";
 import { isTauri, openExternal } from "../platform";
 import { useProjectsFolder } from "../projectsFolder";
 import { feedbackUrl } from "./feedback";
@@ -33,13 +36,15 @@ function openProject() {
   else void editor.open();
 }
 interface Action { id: string; label: string; title?: string; run: () => unknown }
-const actions = computed<Action[]>(() => [
+const pluginActions = usePluginFileActions();
+const builtIn = computed<Action[]>(() => [
   { id: "new", label: t("header.new"), run: () => editor.newProject() },
   { id: "open", label: t("header.open"), run: openProject },
   { id: "save", label: t("header.save"), title: t("header.saveTitle"), run: () => editor.save() },
   ...(isTauri() ? [{ id: "save-to", label: t("header.saveTo"), title: t("header.saveToTitle"), run: () => editor.saveTo() }] : []),
   ...(props.printActive ? [{ id: "export", label: t("header.export"), run: props.exportPrint }] : []),
 ]);
+const actions = computed(() => arranged("header", builtIn.value.map((action) => action.id)).map((id) => builtIn.value.find((action) => action.id === id)!));
 const menuActions = computed(() => actions.value.filter((action) => action.id !== "save"));
 </script>
 <template>
@@ -54,6 +59,7 @@ const menuActions = computed(() => actions.value.filter((action) => action.id !=
     >
       {{ action.label }}
     </button>
+    <PluginMenu />
     <BugReport ref="bugReport" :print-active="printActive" headless />
     <!-- The header stays visible in every layout, so this instance announces new versions. -->
     <ReleaseNotes ref="releaseNotes" headless announce />
@@ -81,6 +87,9 @@ const menuActions = computed(() => actions.value.filter((action) => action.id !=
             :disabled="!e.ready"
             @select="action.run()"
           >
+            {{ action.label }}
+          </DropdownMenuItem>
+          <DropdownMenuItem v-for="action in pluginActions" :key="action.id" :disabled="action.disabled" @select="action.run()">
             {{ action.label }}
           </DropdownMenuItem>
           <DropdownMenuSeparator class="menu-separator" />

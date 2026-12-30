@@ -17,6 +17,10 @@ async function start() {
   const { variableHints } = await import("./vue/variableHints");
   app.directive("variable-hints", variableHints);
   app.mount("#root");
+  // Plugins start after the interface exists, so a failing one cannot keep the editor from opening.
+  const { pluginHost } = await import("./plugins/host");
+  pluginHost.listenForRecovery();
+  void pluginHost.start();
 }
 void start().catch((error) => {
   console.error("Editor startup failed", error);
