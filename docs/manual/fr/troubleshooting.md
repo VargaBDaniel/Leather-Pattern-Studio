@@ -15,6 +15,9 @@ Enregistrez tout travail accessible avant de recharger. Si le démarrage signale
 ## Un outil ou une propriété est désactivé
 Vérifiez si la sélection est verrouillée ou incompatible avec l’outil. Terminez ou annulez les dessins, transformations ou sessions de couture en cours avant de modifier des propriétés. Utilisez le Modèle pour modifier la géométrie source.
 
+## Une extension échoue ou bloque l’éditeur
+Appuyez sur Ctrl/⌘+Alt+Maj+P pour recharger sans extensions, puis désactivez ou supprimez l’extension dans **Paramètres → Extensions → Gérer…**. Consultez [Si une extension pose problème](#plugins/if-a-plugin-causes-problems).
+
 ## La récupération n’est pas disponible
 Enregistrez régulièrement des fichiers de projet. L’accès au stockage du navigateur et sa persistance dépendent des paramètres du navigateur.
 

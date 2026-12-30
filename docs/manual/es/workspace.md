@@ -22,7 +22,7 @@ Haz clic en los encabezados de sección para contraerlas o desplegarlas; Intro y
 
 Abre **Ajustes** para elegir milímetros, pulgadas en fracciones o pulgadas decimales, además del paso de la cuadrícula, el estilo de cuadrícula, el tema, el idioma y las Reglas de los ejes. Cambiar de unidades conserva las dimensiones físicas. Las preferencias de unidades se aplican a todos los proyectos y se recuerdan en este navegador. **Idioma** sigue por defecto el idioma de tu sistema; si eliges un idioma, se mantiene en este navegador. Los números siempre usan punto decimal, sea cual sea el idioma.
 
-Ajustes se cierra al hacer clic en otro lugar o al pulsar Esc. Usa el botón de chincheta de la parte superior para mantenerlo abierto mientras trabajas; haz clic de nuevo en **Ajustes** para cerrarlo. La chincheta se recuerda en este navegador. [Variables](#measurements/reuse-values-with-variables), junto a Ajustes, funciona igual.
+Ajustes se cierra al hacer clic en otro lugar o al pulsar Esc. Usa el botón de chincheta de la parte superior para mantenerlo abierto mientras trabajas; haz clic de nuevo en **Ajustes** para cerrarlo. La chincheta se recuerda en este navegador. [Variables](#measurements/reuse-values-with-variables), junto a Ajustes, funciona igual. Los [complementos](#plugins) también se gestionan en Ajustes.
 
 Escribe un paso de cuadrícula personalizado o elige uno predefinido con la flecha de su lista desplegable. Elegir un valor predefinido lo aplica de inmediato. La visibilidad de la cuadrícula y el ajuste son independientes: usa los controles Ajustar a la cuadrícula y Ajustar a objetos del pie de página para decidir a qué se ajusta el puntero.
 

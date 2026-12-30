@@ -34,6 +34,7 @@ const order = [
   "printing",
   "shortcuts",
   "files",
+  "plugins",
   "troubleshooting",
 ];
 const articles = Object.entries(english)

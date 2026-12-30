@@ -11,4 +11,5 @@ Commencez par [votre premier patron](#getting-started), d’un rectangle exact j
 - **Annoter votre travail :** [texte](#text), [flèches et témoins de taille](#indicators).
 - **Préparer des patrons papier :** [mises en page d’impression et export](#printing).
 - **Conserver votre travail :** [enregistrement, réouverture, récupération et utilisation hors ligne](#files).
+- **Étendre l’éditeur :** [installer et gérer des extensions](#plugins).
 - **Trouver une commande :** [espace de travail](#workspace), [raccourcis clavier](#shortcuts), [dépannage](#troubleshooting).

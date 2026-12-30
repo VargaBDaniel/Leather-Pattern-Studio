@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { manualScreenshot } from "./manual-capture";
 
 const example = (name: string) => readFileSync(`examples/plugins/${name}.js`, "utf8");
 const plugin = (id: string, body: string, version = "1.0.0") =>
@@ -31,6 +32,19 @@ async function install(page: Page, source: string) {
   await manager(page).getByRole("button", { name: "Close" }).click();
   await expect(manager(page)).toBeHidden();
 }
+
+test("the manual shows installed plugins and a plugin tool", { tag: "@manual" }, async ({ page }) => {
+  await start(page);
+  for (const name of ["card-slots", "leather-calculator", "cut-list"]) await install(page, example(name));
+  await openManager(page);
+  await expect(manager(page).getByRole("listitem")).toHaveCount(3);
+  await manualScreenshot(manager(page), "plugin-manager.png");
+  await manager(page).getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("navigation", { name: "Drawing tools" }).getByRole("button", { name: "Card slots" }).click();
+  await expect(page.getByRole("region", { name: "Card slots settings" }).getByRole("button", { name: "Apply" })).toBeEnabled();
+  await manualScreenshot(page, "plugin-tool.png");
+});
 
 test("installing asks first, and a plugin tool previews, applies and undoes in one step", async ({ page }) => {
   await start(page);

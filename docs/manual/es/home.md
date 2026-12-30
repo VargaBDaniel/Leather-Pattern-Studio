@@ -11,4 +11,5 @@ Empieza con [tu primer patrón](#getting-started), desde un rectángulo exacto h
 - **Etiqueta tu trabajo:** [texto](#text), [flechas y testigos de tamaño](#indicators).
 - **Prepara patrones en papel:** [diseños de impresión y exportación](#printing).
 - **Conserva tu trabajo:** [guardar, volver a abrir, recuperación y uso sin conexión](#files).
+- **Amplía el editor:** [instalar y gestionar complementos](#plugins).
 - **Encuentra un control:** [espacio de trabajo](#workspace), [atajos de teclado](#shortcuts), [solución de problemas](#troubleshooting).
