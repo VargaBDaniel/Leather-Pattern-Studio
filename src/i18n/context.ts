@@ -66,6 +66,9 @@ export const glossary: Record<string, string> = {
 
 /** Notes that apply to every message in a section. */
 export const sectionContext: Partial<Record<SectionKey, string>> = {
+  plugins: "Plugins: files a user installs to extend the editor. Settings section, plugin manager dialog, header menu and messages.",
+  "plugins.errors": "Problems with a plugin file or a running plugin, shown in the plugin manager or the status bar.",
+  "plugins.paused": "Notice above the status bar and in the plugin manager while no plugin runs.",
   hint: "Status bar help shown while a tool is active. Short imperative sentences; the bar is one line wide, so keep translations compact.",
   "hint.actions": "What to do next with the active tool; one short imperative sentence ending in a period.",
   "hint.controls": "Names of keyboard and mouse actions in the status bar key list, after the key that triggers them (such as 'Esc Discard preview'). Very short, no period.",
@@ -108,6 +111,31 @@ export const sectionContext: Partial<Record<SectionKey, string>> = {
 
 /** Notes for single messages. */
 export const context: Partial<Record<MessageKey, string>> = {
+  // Plugins
+  "plugins.count": "Plural. {n} is the number of installed plugins.",
+  "plugins.noneShort": "Shown instead of the number of installed plugins in Settings; little room.",
+  "plugins.reviewTitle": "Question before installing a plugin. {name} is the plugin's name.",
+  "plugins.version": "{version} is a plugin's version number.",
+  "plugins.versionBy": "{version} is a plugin's version number, {author} the author's name.",
+  "plugins.replaces": "{version} is the version number that is installed now.",
+  "plugins.installConfirm": "Button that installs the reviewed plugin.",
+  "plugins.replace": "Button that replaces an installed plugin with the reviewed file.",
+  "plugins.reloadLabel": "Accessible name of a button. {name} is the plugin's name.",
+  "plugins.removeLabel": "Accessible name of a button. {name} is the plugin's name.",
+  "plugins.recovery": "Ctrl/⌘+Alt+Shift+P is a keyboard shortcut; translate only the names of its keys.",
+  "plugins.menu": "Header menu with the import and export formats of plugins; one word.",
+  "plugins.import": "Menu item that chooses a file. {format} is a file format named by a plugin, in the plugin's language.",
+  "plugins.export": "Menu item that saves a file. {format} is a file format named by a plugin, in the plugin's language.",
+  "plugins.tools": "Accessible name of the separator above plugin tools in the tool rail.",
+  "plugins.toolHint": "Tool help while a plugin tool is open. {tool} is the tool's name.",
+  "plugins.length": "A length in a plugin's panel. {length} is the number, {unit} the unit symbol.",
+  "plugins.lengthSetting": "Label of a length field. {label} is named by the plugin, {unit} is the unit symbol.",
+  "plugins.errors.noHeader": "{'@'}plugin is written literally in the file; do not translate it.",
+  "plugins.errors.missingField": "{field} is the literal name of the missing line, such as '@version'.",
+  "plugins.errors.apiVersion": "{version} is the API version the plugin asks for, {supported} the one this app has.",
+  "plugins.errors.otherPlugin": "{name} is the plugin whose file was expected.",
+  "plugins.errors.failed": "Status bar message. {name} is the plugin's name, {problem} the error text.",
+  "plugins.errors.load": "{problem} is the browser's error text.",
   // Shared
   "common.withShortcut": "Tooltip of a button with a keyboard shortcut. {label} is the button name, {key} its shortcut such as 'Ctrl+D'.",
   "common.mixed": "Shown in a field or menu when the selected objects have different values.",

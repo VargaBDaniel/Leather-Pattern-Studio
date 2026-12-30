@@ -2,6 +2,7 @@
 import DesktopUpdates from "./DesktopUpdates.vue";
 import ProjectsFolderSettings from "./ProjectsFolderSettings.vue";
 import { isTauri } from "../platform";
+import PluginSettings from "./PluginSettings.vue";
 import StitchPresets from "./StitchPresets.vue";
 import LengthInput from "./LengthInput.vue";
 import type { UnitMode } from "../model/units";
@@ -96,6 +97,7 @@ function setUnits(units: UnitMode) {
       </select>
     </label>
     <ProjectsFolderSettings v-if="isTauri()" />
+    <PluginSettings />
     <DesktopUpdates v-if="isTauri()" />
   </PinnablePopover>
 </template>

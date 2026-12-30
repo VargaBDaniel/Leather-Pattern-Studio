@@ -41,6 +41,12 @@ import StatusBar from "./StatusBar.vue";
 import AppFooter from "./AppFooter.vue";
 import ImageImport from "./ImageImport.vue";
 
+import PluginManager from "./PluginManager.vue";
+import PluginPanel from "./PluginPanel.vue";
+import FavoriteToolButton from "./FavoriteToolButton.vue";
+import { pluginManagerOpen } from "./pluginManager";
+import { pluginHost } from "../plugins/host";
+import { arranged, isPluginKey, pluginPanels, pluginTools, tidyDividers } from "../plugins/registry";
 import { tools } from "./tools";
 import { handleShortcut, handleClipboard } from "./shortcuts";
 // Canvas labels are drawn, not rendered by Vue, so redraw them in the new language.
@@ -117,6 +123,7 @@ watch(
     () => e.value.offsetActive,
     () => e.value.alignActive,
     () => e.value.calibrationActive,
+    () => e.value.pluginTool?.key,
     () => e.value.stitch.tool,
     () => e.value.mode,
     () => e.value.revision,
@@ -134,6 +141,27 @@ watch(
   { flush: "post" },
 );
 const { panel, left, bottom } = usePanelVisibility();
+/** Tool rail from top to bottom; plugins can add, hide and reorder its items. */
+const railItems = computed(() => {
+  const added = pluginTools.filter((entry) => entry.item.rail).map((entry) => entry.key);
+  return tidyDividers(arranged("rail", [
+    ...tools.flatMap((tool) => tool.id === "text" ? ["divider:stitching", "stitch-line", "divider:text", tool.id] : [tool.id]),
+    "image-import",
+    ...(added.length ? ["divider:plugins", ...added] : []),
+    "divider:history",
+    "history",
+  ]));
+});
+const railTool = (id: string) => tools.find((tool) => tool.id === id);
+const railDividers = computed<Record<string, string>>(() => ({
+  "divider:stitching": t("app.stitchingTools"),
+  "divider:text": t("app.textAndIndicatorTools"),
+  "divider:plugins": t("plugins.tools"),
+}));
+/** Sidebar sections from top to bottom. */
+const sections = computed(() => arranged("sidebar", ["objects", "properties", ...pluginPanels.map((entry) => entry.key), "help"]));
+const pluginPanel = (id: string) => pluginPanels.find((entry) => entry.key === id);
+const { paused: pluginsPaused } = pluginHost;
 closeSidebarForTools(panel, () => !!e.value.toolSession);
 const update = ref<ServiceWorker | null>(null);
 const gridSnap = computed({
@@ -307,22 +335,17 @@ onMounted(() => {
     />
     <section v-show="!printActive" class="workspace">
       <ToolRail v-if="left" :aria-label="$t('app.drawingTools')">
-        <template v-for="tool in tools" :key="tool.id">
-          <div
-            v-if="tool.id === 'text'"
-            class="rail-divider"
-            role="separator"
-            :aria-label="$t('app.stitchingTools')"
-          />
-          <RailButton v-if="tool.id === 'text'" shortcut="I" :title="$t('app.stitchLineTitle')" :aria-label="$t('app.stitchLine')" aria-keyshortcuts="i" :aria-pressed="e.stitchMode" :disabled="!e.ready || !e.canStitch" @click="editor.activateStitch()">
+        <template v-for="id in railItems" :key="id">
+          <div v-if="railDividers[id]" class="rail-divider" role="separator" :aria-label="railDividers[id]" />
+          <div v-else-if="id === 'divider:history'" class="rail-divider" />
+          <RailButton v-else-if="id === 'stitch-line'" shortcut="I" :title="$t('app.stitchLineTitle')" :aria-label="$t('app.stitchLine')" aria-keyshortcuts="i" :aria-pressed="e.stitchMode" :disabled="!e.ready || !e.canStitch" @click="editor.activateStitch()">
             <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path :d="stitchLineIcon" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
           </RailButton>
-          <div v-if="tool.id === 'text'" class="rail-divider" role="separator" :aria-label="$t('app.textAndIndicatorTools')" />
-          <ToolButton :tool="tool" />
+          <ImageImport v-else-if="id === 'image-import'" v-model:review-open="importReviewOpen" />
+          <RailHistoryButtons v-else-if="id === 'history'" :fit="() => editor.fit()" :fit-disabled="!e.ready" />
+          <FavoriteToolButton v-else-if="isPluginKey(id)" :id="id" />
+          <ToolButton v-else :tool="railTool(id)!" />
         </template>
-        <ImageImport v-model:review-open="importReviewOpen" />
-        <div class="rail-divider" />
-        <RailHistoryButtons :fit="() => editor.fit()" :fit-disabled="!e.ready" />
       </ToolRail>
       <div :class="`viewport tool-${e.tool}`">
         <TransformToolbox />
@@ -337,22 +360,25 @@ onMounted(() => {
         <div v-if="!e.ready" class="loading">{{ e.message }}</div>
       </div>
       <aside v-if="panel" :aria-label="$t('app.sidebar')">
-        <section class="sidebar-section" :aria-label="$t('app.modelObjects')">
-          <ObjectPanel />
-        </section>
-        <PanelSection v-if="e.active.length" class="sidebar-section" section-key="properties" :title="$t('app.properties')">
-          <p class="selection-summary">{{ e.active.length === 1 ? $t(`kinds.${e.active[0].kind}`) : $t("app.objectsSelected", { n: e.active.length }) }}</p>
-          <Inspector />
-        </PanelSection>
-        <PanelSection class="inspector-hint" section-key="help" :title="$t('app.toolHelp')">
-          <p>{{ hint.action }}</p>
-          <dl>
-            <template v-for="control in hint.controls" :key="control.id"
-              ><dt>{{ control.gesture }}</dt>
-              <dd>{{ control.action }}</dd></template
-            >
-          </dl>
-        </PanelSection>
+        <template v-for="id in sections" :key="id">
+          <section v-if="id === 'objects'" class="sidebar-section" :aria-label="$t('app.modelObjects')">
+            <ObjectPanel />
+          </section>
+          <PluginPanel v-else-if="pluginPanel(id)" :entry="pluginPanel(id)!" />
+          <PanelSection v-else-if="id === 'properties' && e.active.length" class="sidebar-section" section-key="properties" :title="$t('app.properties')">
+            <p class="selection-summary">{{ e.active.length === 1 ? $t(`kinds.${e.active[0].kind}`) : $t("app.objectsSelected", { n: e.active.length }) }}</p>
+            <Inspector />
+          </PanelSection>
+          <PanelSection v-else-if="id === 'help'" class="inspector-hint" section-key="help" :title="$t('app.toolHelp')">
+            <p>{{ hint.action }}</p>
+            <dl>
+              <template v-for="control in hint.controls" :key="control.id"
+                ><dt>{{ control.gesture }}</dt>
+                <dd>{{ control.action }}</dd></template
+              >
+            </dl>
+          </PanelSection>
+        </template>
       </aside>
     </section>
     <div v-if="e.diskChange" class="notice disk-change" role="status">
@@ -378,6 +404,12 @@ onMounted(() => {
         {{ $t("app.dismiss") }}
       </button>
     </div>
+    <div v-if="pluginsPaused" class="notice" role="status">
+      <span>{{ $t(`plugins.paused.${pluginsPaused}`) }}</span>
+      <button @click="pluginHost.resume()">{{ $t("plugins.resume") }}</button>
+      <button @click="pluginManagerOpen = true">{{ $t("plugins.manage") }}</button>
+    </div>
+    <PluginManager />
     <div v-if="update" class="notice">
       <span>{{ $t("app.updateReady") }}</span>
       <button @click="reload">{{ $t("common.reload") }}</button>
