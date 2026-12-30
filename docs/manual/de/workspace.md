@@ -22,7 +22,7 @@ Klicken Sie auf Abschnittsüberschriften, um sie ein- oder auszuklappen; Eingabe
 
 Öffnen Sie **Einstellungen**, um Millimeter, Zoll mit Brüchen oder Zoll dezimal zu wählen, außerdem Rasterabstand, Rasterstil, Farbschema, Sprache und Achsenlineale. Beim Wechsel der Einheiten bleiben die physischen Maße erhalten. Einheiten gelten für alle Projekte und werden in diesem Browser gespeichert. **Sprache** folgt standardmäßig der Systemsprache; eine gewählte Sprache bleibt in diesem Browser erhalten. Zahlen verwenden unabhängig von der Sprache immer einen Dezimalpunkt.
 
-Die Einstellungen schließen sich, wenn Sie woanders klicken oder Esc drücken. Mit der Stecknadel oben im Bereich bleiben sie beim Arbeiten geöffnet; klicken Sie erneut auf **Einstellungen**, um sie zu schließen. Die Stecknadel wird in diesem Browser gespeichert. [Variablen](#measurements/reuse-values-with-variables) neben den Einstellungen funktioniert genauso.
+Die Einstellungen schließen sich, wenn Sie woanders klicken oder Esc drücken. Mit der Stecknadel oben im Bereich bleiben sie beim Arbeiten geöffnet; klicken Sie erneut auf **Einstellungen**, um sie zu schließen. Die Stecknadel wird in diesem Browser gespeichert. [Variablen](#measurements/reuse-values-with-variables) neben den Einstellungen funktioniert genauso. Auch [Plugins](#plugins) verwalten Sie in den Einstellungen.
 
 Geben Sie einen eigenen Rasterabstand ein oder wählen Sie über den Dropdown-Pfeil eine Vorgabe. Eine gewählte Vorgabe gilt sofort. Rastersichtbarkeit und Fangen sind getrennt: Mit Rasterfang und Objektfang in der Fußleiste legen Sie fest, woran der Zeiger einrastet.
 

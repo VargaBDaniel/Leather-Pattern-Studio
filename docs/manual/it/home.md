@@ -11,4 +11,5 @@ Inizia con [il tuo primo cartamodello](#getting-started), da un rettangolo esatt
 - **Etichetta il tuo lavoro:** [testo](#text), [frecce e riferimenti di misura](#indicators).
 - **Prepara i cartamodelli su carta:** [layout di stampa ed esportazione](#printing).
 - **Conserva il tuo lavoro:** [salvataggio, riapertura, recupero e uso offline](#files).
+- **Estendi l'editor:** [installare e gestire i plugin](#plugins).
 - **Trova un comando:** [area di lavoro](#workspace), [scorciatoie da tastiera](#shortcuts), [risoluzione dei problemi](#troubleshooting).

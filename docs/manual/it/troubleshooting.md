@@ -15,6 +15,9 @@ Salva tutto il lavoro accessibile prima di ricaricare. Se l'avvio segnala un err
 ## Uno strumento o una proprietà è disattivato
 Controlla se la selezione è bloccata o non compatibile con lo strumento. Completa o annulla i disegni, le trasformazioni o le sessioni di cucitura in corso prima di cambiare le proprietà. Usa Modello per modificare la geometria di origine.
 
+## Un plugin non funziona o blocca l'editor
+Premi Ctrl/⌘+Alt+Maiusc+P per ricaricare senza plugin, poi disattiva o rimuovi il plugin in **Impostazioni → Plugin → Gestisci…**. Consulta [Se un plugin causa problemi](#plugins/if-a-plugin-causes-problems).
+
 ## Il recupero non è disponibile
 Salva regolarmente i file di progetto. L'accesso all'archiviazione del browser e la sua persistenza dipendono dalle impostazioni del browser.
 

@@ -17,6 +17,7 @@ Fai clic sull'area di disegno prima di usare le scorciatoie di una sola lettera.
 | F2 su una riga di oggetto | Rinominare |
 | Ctrl/⌘+G | Raggruppare la selezione |
 | ? | Aprire il manuale |
+| Ctrl/⌘+Alt+Maiusc+P | Ricaricare senza [plugin](#plugins/if-a-plugin-causes-problems) |
 | ⌘+Q (desktop su macOS) | Uscire dall'applicazione; chiede conferma prima di scartare le modifiche non salvate |
 
 Copia e incolla funziona tra Modello e schede di stampa e tra schede del browser. Gli oggetti incollati sono indipendenti, comprese le copie di oggetti di stampa collegati. Dopo **Copia stile**, Ctrl/⌘+V applica invece lo stile; copia di nuovo degli oggetti per tornare a incollare oggetti. Consulta [selezione](#selection).

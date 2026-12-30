@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { findPluginTool, isPluginKey } from "../plugins/registry";
 /** Catalog tools and their shortcut keys; names and search aliases are in `catalog` of `src/i18n/en.ts`. */
 export const toolCatalog: [id: string, shortcut: string][] = [
   ["move", "G"],
@@ -19,8 +20,9 @@ export const toolCatalog: [id: string, shortcut: string][] = [
   ["calibrate-image", ""],
 ];
 
-/** The tool's name in the interface language. */
+/** The tool's name in the interface language, or a plugin tool's own name. */
 export function toolName(id: string) {
+  if (isPluginKey(id)) return findPluginTool(id)?.item.name ?? id;
   return t(`catalog.${id}.name`);
 }
 /**
@@ -28,7 +30,8 @@ export function toolName(id: string) {
  * in English, so that names from the English manual or videos still find the tool.
  */
 export function matchesTool(id: string, query: string) {
-  const text = [t(`catalog.${id}.name`), t(`catalog.${id}.aliases`), t(`catalog.${id}.name`, {}, { locale: "en" }), t(`catalog.${id}.aliases`, {}, { locale: "en" })].join(" ").toLowerCase();
+  const plugin = findPluginTool(id)?.item;
+  const text = (plugin ? [plugin.name, plugin.aliases ?? ""] : [t(`catalog.${id}.name`), t(`catalog.${id}.aliases`), t(`catalog.${id}.name`, {}, { locale: "en" }), t(`catalog.${id}.aliases`, {}, { locale: "en" })]).join(" ").toLowerCase();
   return query.toLowerCase().trim().split(/\s+/).every((word) => text.includes(word));
 }
 
@@ -52,7 +55,8 @@ export function parseFavorites(raw: string | null): string[] {
           .filter(
             (id): id is string =>
               typeof id === "string" &&
-              toolCatalog.some((tool) => tool[0] === id),
+              // Plugins start later, or may be turned off for now: their tools keep their places.
+              (isPluginKey(id) || toolCatalog.some((tool) => tool[0] === id)),
           ),
       ),
     ].slice(0, 10);

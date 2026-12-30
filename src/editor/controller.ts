@@ -111,14 +111,14 @@ import {
 } from "../model/geometry";
 import { Core, type Snapshot } from "./core";
 import { calibrateImage, hasGeometryBinding, minCalibrationSpan, pointInImage } from "../model/imageCalibration";
-import { idleStitchOperation, idleStitchSession, type AlignSession, type ArraySession, type CalibrationSession, type OffsetSession, type StitchSession, type TransformSession, type TransformTool, type TrimSession } from "./toolSessions";
+import { idleStitchOperation, idleStitchSession, type AlignSession, type ArraySession, type CalibrationSession, type OffsetSession, type PluginToolSession, type StitchSession, type TransformSession, type TransformTool, type TrimSession } from "./toolSessions";
 import { conflictCopyName, parseOpenedProject, ProjectFiles, recovery, type Recovery, type SaveConflict, type SaveOptions } from "./persistence";
 // Frozen: comparing documents must not migrate stitching, e.g. the flattened holes of print scenes.
 const fingerprint = (doc: Doc) => {
   const tree = reconcileObjectTree(doc.objectTree ?? objectTreeFromShapes(doc.shapes), doc.shapes);
   return JSON.stringify(parseProject(JSON.stringify({ ...doc, objectTree: tree, shapes: treeInDrawingOrder(tree, doc.shapes) }), { frozen: true }));
 };
-export type ToolSession = "stitch" | "array" | "path-copy" | "boolean" | "trim" | "offset" | "align" | "calibration" | "transform";
+export type ToolSession = "stitch" | "array" | "path-copy" | "boolean" | "trim" | "offset" | "align" | "calibration" | "plugin" | "transform";
 /** Transforms that apply to detached segments; Corners needs whole objects. */
 export type SegmentTransformTool = "move" | "rotate" | "scale" | "mirror";
 export type Gesture = {
@@ -480,6 +480,47 @@ export class Controller {
     if (await this.commit(next)) {
       this.selectedGroups = [];
       this.selected = ids;
+      this.notify();
+    }
+  }
+  /** The open plugin tool: its settings live in the plugin host, its preview here. */
+  pluginTool: PluginToolSession | null = null;
+  get canUsePluginTool() {
+    return !this.segmentTransform && this.ready && this.toolIdle && !this.printLayoutActive;
+  }
+  activatePluginTool(key: string, compute: PluginToolSession["compute"]) {
+    if (this.deferUntilSettled(() => this.activatePluginTool(key, compute))) return;
+    if (!this.canUsePluginTool) return;
+    this.beginToolSession();
+    this.pluginTool = { key, compute, draft: null, error: "" };
+    this.refreshPluginTool();
+  }
+  /** Recompute the preview from the unchanged document, for example after a setting changed. */
+  refreshPluginTool() {
+    const tool = this.pluginTool;
+    if (!tool) return;
+    tool.draft = null;
+    tool.error = "";
+    this.preview = null;
+    try {
+      tool.draft = this.parse(JSON.stringify(this.normalizeTree(tool.compute(this.document))));
+      this.preview = tool.draft;
+    } catch (error) {
+      tool.error = errorText(error);
+    }
+    this.notify();
+  }
+  get canApplyPluginTool() {
+    return !!this.pluginTool?.draft && !this.busy;
+  }
+  /** Commit the preview as one undo step and select the objects it added, if any. */
+  async applyPluginTool() {
+    if (!this.canApplyPluginTool) return;
+    const next = this.pluginTool!.draft!, added = this.addedObjectIds(next);
+    this.cancel();
+    if (await this.commit(next) && added.length) {
+      this.selectedGroups = [];
+      this.selected = added.filter(id => this.document.shapes.some(s => s.id === id));
       this.notify();
     }
   }
@@ -1068,6 +1109,7 @@ export class Controller {
       this.alignGap,
       JSON.stringify([this.align?.x, this.align?.y]),
       this.align?.draft ? this.version : 0,
+      this.pluginTool ? `${this.pluginTool.key}|${this.version}` : 0,
       JSON.stringify(this.calibration && { ...this.calibration, draft: !!this.calibration.draft }),
       this.revision,
       this.ready,
@@ -1246,7 +1288,7 @@ export class Controller {
     }
     // Undo, redo and load replace the document a tool session previews from, so they end it.
     if (this.transformTool || this.stitchMode || this.booleanOperation ||
-        (this.array || this.offsetActive || this.alignActive || this.calibration) && operation !== "commit" && operation !== "preview") this.cancel();
+        (this.array || this.offsetActive || this.alignActive || this.calibration || this.pluginTool) && operation !== "commit" && operation !== "preview") this.cancel();
     const run = async () => {
       if (!this.ready) return;
       this.busy = true;
@@ -2377,7 +2419,7 @@ export class Controller {
   }
   async commit(document: Doc) {
     if ((this.pathCopy || this.array) && document !== this.preview) this.cancel();
-    if (this.offsetActive || this.align && document !== this.align.draft || this.calibration && document !== this.calibration.draft) this.cancel();
+    if (this.offsetActive || this.align && document !== this.align.draft || this.calibration && document !== this.calibration.draft || this.pluginTool) this.cancel();
     try {
       if (!this.canCommitFromView(document)) return false;
       document = reconcilePrintLayouts(this.normalizeTree(reconcileStitches(document,this.document)));
@@ -2876,6 +2918,7 @@ export class Controller {
     if (this.offsetActive) return "offset";
     if (this.alignActive) return "align";
     if (this.calibration) return "calibration";
+    if (this.pluginTool) return "plugin";
     if (this.transformTool) return "transform";
     return null;
   }
@@ -2889,6 +2932,7 @@ export class Controller {
       case "offset": return this.applyOffset();
       case "align": return this.applyAlign();
       case "calibration": return this.applyCalibration();
+      case "plugin": return this.applyPluginTool();
       case "transform": return this.applyTransform();
     }
   }
@@ -3717,6 +3761,7 @@ export class Controller {
     this.offset = null;
     this.align = null;
     this.calibration = null;
+    this.pluginTool = null;
     this.trim = null;
     this.transform = null;
     this.stitch = idleStitchSession();
@@ -4164,7 +4209,7 @@ export class Controller {
     handleSide?: "incoming" | "outgoing";
     axis?: "x" | "y";
   }[] {
-    if (this.array || this.objectPicker || !this.active.length || this.active.some(s => this.isLocked(s.id) || this.isHidden(s.id)) || this.transformTool === "mirror") return [];
+    if (this.array || this.pluginTool || this.objectPicker || !this.active.length || this.active.some(s => this.isLocked(s.id) || this.isHidden(s.id)) || this.transformTool === "mirror") return [];
     if (this.transformTool === "corner") return this.cornerHandles();
     const curveHandles: ReturnType<Controller["handles"]> = [];
     if (this.active.length === 1 && this.active[0].kind === "compound" && (!this.transformTool || this.transformTool === "move")) {
@@ -4412,8 +4457,10 @@ export class Controller {
     }
     if (this.offsetActive && button === 2) { void this.applyOffset(); return; }
     if (this.alignActive && button === 2) { void this.applyAlign(); return; }
+    if (this.pluginTool && button === 2) { void this.applyPluginTool(); return; }
     // Align changes its targets through Select Objects; plain canvas clicks keep them.
-    if (this.alignActive && button === 0 && !this.space) return;
+    // Plugin tools work on the selection they started with.
+    if ((this.alignActive || this.pluginTool) && button === 0 && !this.space) return;
     if (this.offset && button === 0 && !this.space) {
       const raw = this.world(pixel), normal = this.offsetDragAt(raw);
       if (normal) this.offset.drag = { start: raw, distance: this.offsetDistance, normal };
@@ -5506,7 +5553,7 @@ export class Controller {
   }
   get canStyle() {
     return this.ready && !this.busy && !this.gesture && !this.pending.length &&
-      !this.transformTool && !this.propertySession && !this.array && !this.pathCopy && !this.stitchMode && !this.trimMode && !this.mergeMode;
+      !this.toolSession && !this.propertySession && !this.mergeMode;
   }
   async copyStyling(id: string) {
     if (!this.canStyle) return;

@@ -17,6 +17,7 @@ Cliquez sur le canevas avant d’utiliser les raccourcis d’une seule lettre. P
 | F2 sur une ligne d’objet | Renommer |
 | Ctrl/⌘+G | Grouper la sélection |
 | ? | Ouvrir le manuel |
+| Ctrl/⌘+Alt+Maj+P | Recharger sans [extensions](#plugins/if-a-plugin-causes-problems) |
 | ⌘+Q (bureau macOS) | Quitter l’application ; demande confirmation avant d’abandonner les modifications non enregistrées |
 
 Copier-coller fonctionne entre le Modèle et les onglets d’impression ainsi qu’entre onglets du navigateur. Les objets collés sont indépendants, y compris les copies d’objets d’impression liés. Après **Copier le style**, Ctrl/⌘+V applique plutôt le style ; copiez à nouveau des objets pour revenir au collage d’objets. Consultez [sélection](#selection).

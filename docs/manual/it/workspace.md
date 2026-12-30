@@ -22,7 +22,7 @@ Fai clic sulle intestazioni delle sezioni per comprimerle o espanderle; Invio e 
 
 Apri **Impostazioni** per scegliere millimetri, pollici in frazioni o pollici decimali, oltre a passo griglia, stile griglia, tema, lingua e Righelli degli assi. Cambiare unità conserva le dimensioni fisiche. Le preferenze sulle unità valgono per tutti i progetti e vengono ricordate in questo browser. **Lingua** segue per impostazione predefinita la lingua del sistema; se scegli una lingua, questa viene mantenuta in questo browser. I numeri usano sempre il punto decimale, qualunque sia la lingua.
 
-Impostazioni si chiude quando fai clic altrove o premi Esc. Usa il pulsante della puntina in alto per tenerlo aperto mentre lavori; fai di nuovo clic su **Impostazioni** per chiuderlo. La puntina viene ricordata in questo browser. [Variabili](#measurements/reuse-values-with-variables), accanto a Impostazioni, funziona allo stesso modo.
+Impostazioni si chiude quando fai clic altrove o premi Esc. Usa il pulsante della puntina in alto per tenerlo aperto mentre lavori; fai di nuovo clic su **Impostazioni** per chiuderlo. La puntina viene ricordata in questo browser. [Variabili](#measurements/reuse-values-with-variables), accanto a Impostazioni, funziona allo stesso modo. Anche i [plugin](#plugins) si gestiscono in Impostazioni.
 
 Digita un passo griglia personalizzato o scegline uno predefinito dalla freccia del suo menu a discesa. La scelta di un valore predefinito lo applica subito. La visibilità della griglia e l'aggancio sono indipendenti: usa i comandi Aggancia alla griglia e Aggancia agli oggetti nel piè di pagina per decidere a cosa si aggancia il puntatore.
 
